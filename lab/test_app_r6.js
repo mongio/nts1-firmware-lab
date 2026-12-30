@@ -15,7 +15,7 @@ function unit(module,name,size=600,plat=3){const c=code(module,size),d=new Uint8
 function record(slot,osc){const r=new Uint8Array(112);r.set(Buffer.from('NPS1'),0);r[4]=slot;r[5]=1;const present=2**36-1;r.set(le32(present>>>0),8);r.set(le32(Math.floor(present/2**32)),12);
  for(let i=0;i<36;i++){const v=i===0?osc:100+i;r[16+2*i]=v&255;r[17+2*i]=v>>8;}for(let i=0;i<4;i++)r.set(le32(0x4b000001+i),88+4*i);r.set(le32(crc32(r.slice(0,108))),108);return r;}
 // ---------- device ----------
-const dev={fmt:'A',units:{4:{},1:{},2:{},3:{}},presets:new Array(32).fill(null),busy:'',dumpWithSlot:false,sent:[],cc:[]};
+const dev={truncate:0,units:{4:{},1:{},2:{},3:{}},presets:new Array(32).fill(null),busy:'',dumpWithSlot:false,sent:[],cc:[]};
 dev.units[4][2]=unit(4,'WAVES');dev.units[1][0]=unit(1,'CHORAL');dev.presets[0]=record(0,0);dev.presets[5]=record(5,4);dev.presets[31]=record(31,2);
 const listeners=[];
 function reply(r){queueMicrotask(()=>{for(const f of listeners)f({data:Uint8Array.from(r)});});}
@@ -24,8 +24,9 @@ function handle(a){
  if(a[0]>>4===0xb){dev.cc.push(a);return;}
  if(a.join()==='240,66,80,0,2,247')return reply([240,66,80,1,0,2,87,1,0,0,1,0,20,0,247]);
  if(a[1]===66&&a[2]===48&&a[5]===87){const f=a[6],m=a[7],s=a[8],K=[240,66,48,0,1,87];
-  if(f===0x19){const u=dev.units[m]?.[s];const h=u&&!(m===4&&s===2)?Array.from(u.slice(0,32)):Array(32).fill(0); /* OSC 3: status that looks empty, like the factory WAVES case */if(dev.fmt==='B'){const st=u?[...le32(u.length),...le32(crc32(u)),...u.slice(0,24)]:Array(32).fill(0);return reply([...K,0x49,...padPack(st),247]);}return reply([...K,0x49,m,s,...pack(h),247]);}
-  if(f===0x1a){const u=dev.units[m]?.[s]||new Uint8Array(0);const raw=[...le32(u.length),...le32(u.length?crc32(u):0),...u];return reply([...K,0x4a,...(dev.dumpWithSlot||dev.fmt==='B'?[m,s]:[]),...(dev.fmt==='B'?padPack(raw):pack(raw)),247]);}
+  // As the real M1.20 answers (log 30/12/2026): slot bytes, stray template bytes, 7-bit stream
+  if(f===0x19){const u=dev.units[m]?.[s];if(!u)return reply([...K,0x49,m,s,247]);return reply([...K,0x49,m,s,0,0,...pack(u.slice(0,36)),247]);}
+  if(f===0x1a){const u=dev.units[m]?.[s];if(!u)return reply([...K,0x4a,m,s,247]);let enc=pack([...le32(u.length),...le32(crc32(u)),...u]);if(dev.truncate>0){dev.truncate--;enc=enc.slice(0,200);}return reply([...K,0x4a,m,s,0,...enc,247]);}
   if(f===0x4a){const raw=unpack(a.slice(9,-1));const n=raw[0]|raw[1]<<8|raw[2]<<16|raw[3]<<24,c=(raw[4]|raw[5]<<8|raw[6]<<16|raw[7]<<24)>>>0,p=raw.slice(8);
    if(n!==p.length)return reply([...K,0x27,247]);if(crc32(p)!==c)return reply([...K,0x28,247]);if((p[0]&0x7f)!==m)return reply([...K,0x2c,247]);dev.units[m][s]=p;return reply([...K,0x23,247]);}
   if(f===0x1b){delete dev.units[m][s];return reply([...K,0x23,247]);}
@@ -85,7 +86,7 @@ const blobBytes=b=>new Promise((ok,no)=>{const r=new window.FileReader();r.onloa
  // Wrong module file: send stays off on a MOD slot
  $('uGrid').querySelectorAll('.slot')[18].click();assert.equal($('uSend').disabled,true);
  // Export OSC 3 (dump with and without slot bytes)
- for(const withSlot of [false,true]){dev.dumpWithSlot=withSlot;$('uGrid').querySelectorAll('.slot')[2].click();$('uExport').click();await until(()=>/Esportata: WAVES/.test($('uInfo').textContent),'export');
+ for(const withSlot of [false,true]){$('uGrid').querySelectorAll('.slot')[2].click();$('uExport').click();await until(()=>/Esportata: WAVES/.test($('uInfo').textContent),'export');
   const z=await blobBytes(saved.at(-1));assert.equal(saved.at(-1).name,'WAVES.ntkdigunit');const files=await window.MK1.unzip(z.buffer);const u=dev.units[4][2];assert.deepEqual(Array.from(files['WAVES/payload.bin']),Array.from(u.slice(1024,1024+600)));const mh=JSON.parse(Buffer.from(files['WAVES/manifest.json'])).header;assert.equal(mh.module,'osc');assert.equal(mh.platform,'nutekt-digital');assert.deepEqual(mh.params,[['Drive',0,100,'%']]);$('uInfo').textContent='';}
  // Re-import the exported (stored) zip
  const exported=await blobBytes(saved.at(-1));const back=await window.MK1.readUnitFile('x.ntkdigunit',exported.buffer);assert.equal(back.info.name,'WAVES');
@@ -122,13 +123,11 @@ const blobBytes=b=>new Promise((ok,no)=>{const r=new window.FileReader();r.onloa
  // A damaged backup is refused before anything is sent
  const bad=JSON.parse(json);bad.presets[0].record=Buffer.from(Buffer.from(bad.presets[0].record,'base64').map((x,i)=>i===20?x^1:x)).toString('base64');
  setFile('bFile','bad.json',new Uint8Array(Buffer.from(JSON.stringify(bad))));await until(()=>/File non valido/.test($('bInfo').textContent),'bad backup');assert.equal($('bRestoreP').disabled,true);
- // Other answer layouts (status = size/CRC + header start without slot bytes, padded 7-bit dumps)
- dev.fmt='B';$('uScan').click();await until(()=>/48 posizioni/.test($('uInfo').textContent)&&!$('uScan').disabled,'scan B');
- const sb=[...$('uGrid').querySelectorAll('.slot span')].map(x=>x.textContent);assert.equal(sb[2],'WAVES');assert.equal(sb[4],'MARIOWAVE');assert.equal(sb[6],'FILANDA');assert.equal(sb[16],'CHORAL');assert.equal(sb[0],'Libero');
- assert.ok([...window.document.querySelector('select[data-cc="53"]').options].some(o=>o.textContent==='U3 WAVES'));
- dev.fmt='A';
+ // A dump cut short by the synth is retried; if it stays short the export says so
+ dev.truncate=1;$('uGrid').querySelectorAll('.slot')[2].click();$('uExport').click();await until(()=>/Esportata: WAVES/.test($('uInfo').textContent),'retry export');
+ dev.truncate=9;$('uExport').click();await until(()=>/incompleta/.test($('uInfo').textContent),'short export');dev.truncate=0;
  // Only whitelisted messages were ever sent
  assert.ok(dev.sent.every(a=>a[0]>>4===0xb||(a[1]===66&&[0x19,0x1a,0x4a,0x1b].includes(a[6]))||a[1]===0x7d||a[2]===80));
- console.log('PASS r6 editor: identify, status cross-checked with slot data, + LAB r6, CC types, 48-slot inventory, .ntkdigunit deflate upload/export/reimport, preset read, full backup, verified restore of presets and units, busy gate, damaged backup refused');
+ console.log('PASS r6 editor: identify, real M1.20 49h/4Ah layouts, short dump retry, + LAB r6, CC types, 48-slot inventory, .ntkdigunit deflate upload/export/reimport, preset read, full backup, verified restore of presets and units, busy gate, damaged backup refused');
  window.close();process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1);});

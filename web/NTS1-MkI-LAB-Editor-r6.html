@@ -242,27 +242,33 @@ var MK1={
  korg(ch,...v){if(!Number.isInteger(ch)||ch<0||ch>15)throw Error('Canale non valido');return [240,66,48+ch,0,1,87,...v,247];},
  isKorg(a,ch){return a.length>=8&&a[0]===240&&a[1]===66&&a[2]===48+ch&&a[3]===0&&a[4]===1&&a[5]===87&&a[a.length-1]===247;},
  identify(a,e){if(a.length!==15||a[0]!==240||a[1]!==66||a[2]!==80||a[3]!==1||a[4]>15||a[5]!==e||a[6]!==87||a[14]!==247)return null;return {channel:a[4],version:(a[10]+128*a[11])+'.'+String(a[12]+128*a[13]).padStart(2,'0')};},
- /* The exact layout of the 49h/4Ah answers is not documented here, so both are
-    decoded tolerantly: slot bytes in front or not, header at 0 or after size/CRC,
-    7-bit padding at the end. Anything not proven by a valid header is "unknown". */
- offsets(a,m,s){const o=[];if(a[7]===m&&a[8]===s)o.push(9);o.push(7);return o;},
+ /* Korg 49h/4Ah answers as the NTS-1 M1.20 really sends them (log of 30/12/2026):
+    F0 42 3g 00 01 57 49|4A mm ss, then 1–2 stray bytes from Korg's 10-byte reply
+    template, then the 7-bit stream. 49h carries the first 36 header bytes (name at
+    +18, param count at +32); 4Ah carries [size u32][crc u32][unit image]. The start of
+    the stream is found by trying offsets and keeping only a decode that proves itself. */
+ unpackSafe(a){const o=[];for(let i=0;i<a.length;){const m=a[i++],n=Math.min(7,a.length-i);if(m>127||!n||m>>n)return null;for(let j=0;j<n;j++){const v=a[i++];if(v>127)return null;o.push(v|((m>>j&1)<<7));}}return Uint8Array.from(o);},
  txt(d,o,l){return String.fromCharCode(...d.slice(o,o+l)).split('\0')[0].replace(/[^\x20-\x7e]/g,'?').trim();},
- headerAt(d,m){for(const k of [0,8,4,2]){if(d.length>=k+20&&(d[k]&0x7f)===m&&[1,2,3].includes(d[k+1]&0x7f)){const api=MK1.u32(d,k+2);if((api>>16&0x7f)===1)return k;}}return -1;},
+ nameField(b){if(b.length<33)return null;const f=b.slice(18,32);let n=f.indexOf(0);if(n<0)n=14;if(n<1)return null;
+  for(let i=0;i<n;i++)if(f[i]<0x20||f[i]>0x7e)return null;for(let i=n;i<14;i++)if(f[i]!==0)return null;if(b[32]>6)return null;
+  return String.fromCharCode(...f.slice(0,n)).trim()||null;},
  slotStatus(a,m,s){
-  for(const off of MK1.offsets(a,m,s)){let b;try{b=MK1.unpack(a.slice(off,-1));}catch{continue;}
-   if(!b.length||b.every(x=>x===255)||b.every(x=>x===0))return {empty:true,name:''};
-   const k=MK1.headerAt(b,m);if(k>=0&&b.length>=k+32){const name=MK1.txt(b,k+18,14);if(name)return {empty:false,name};}
-   if(b.length>=32&&b[1]===m){const name=MK1.txt(b,18,14);if(/^[\x20-\x7e]{1,13}$/.test(name))return {empty:false,name};}}
+  if(a[7]!==m||a[8]!==s)throw Error('Slot diverso');
+  if(a.length<=10)return {empty:true,name:''};
+  for(let off=9;off<=12;off++){const b=MK1.unpackSafe(a.slice(off,-1));if(!b)continue;const name=MK1.nameField(b);if(name)return {empty:false,name};}
   return {unknown:true};
  },
  slotData(a,m,s){
-  let why='';
-  for(const off of MK1.offsets(a,m,s)){let b;try{b=MK1.unpack(a.slice(off,-1));}catch(e){why=e.message;continue;}
-   if(b.length>=8){const n=MK1.u32(b,0),c=MK1.u32(b,4);
-    if(n===0&&b.length-8<=8)return {size:0,crc:0,payload:new Uint8Array(0)};
-    if(n>0&&n<=b.length-8&&b.length-8-n<=8){const p=b.slice(8,8+n);try{MK1.unitInfo(p);return {size:n,crc:c,payload:p,crcOk:MK1.crc32(p)===c};}catch(e){why=e.message;}}}
-   try{let n=b.length;MK1.unitInfo(b);const load=MK1.u32(b,0x3fc);n=Math.min(n,MK1.HEADER+load+MK1.SIG);const p=b.slice(0,n);return {size:n,crc:MK1.crc32(p),payload:p};}catch(e){why=why||e.message;}}
-  throw Error('Dati unità non riconosciuti'+(why?' ('+why+')':''));
+  if(a[7]!==m||a[8]!==s)throw Error('Slot diverso');
+  if(a.length<=10)return {size:0,crc:0,payload:new Uint8Array(0)};
+  let short=0;
+  for(let off=9;off<=12;off++){const b=MK1.unpackSafe(a.slice(off,-1));if(!b||b.length<8)continue;const n=MK1.u32(b,0),c=MK1.u32(b,4);
+   if(n<36||n>0x8ff0)continue;
+   if(b.length<8+n){short=Math.max(short,b.length-8);continue;}
+   if(b.length-8-n>8)continue;
+   const p=b.slice(8,8+n);if(MK1.nameField(p)===null)continue;return {size:n,crc:c,payload:p,crcOk:MK1.crc32(p)===c};}
+  if(short)throw Error('risposta incompleta: il synth ha mandato '+short+' byte su più di '+short+', USB occupata');
+  throw Error('Dati unità non riconosciuti');
  },
  /* Device image of a logue SDK v1 unit (what 4A carries and 1A returns):
     1024-byte user_prg_header_t built from manifest.json, then payload.bin
@@ -446,11 +452,10 @@ function unitText(){const r=sel&&rows[sel.m]?.[sel.s],m=sel&&MK1.MODULES.find(x=
    that does not look like one, is checked against the slot data itself (1Ah),
    whose 1 KB header is the one the loader validates. */
 async function readSlot(m,s){
- let st=null,err=null;
- try{st=MK1.slotStatus(await korgAsk(MK1.korg(ch,0x19,m,s),0x49),m,s);}catch(e){err=e;}
- if(st&&!st.empty&&!st.unknown)return st;
+ const st=MK1.slotStatus(await korgAsk(MK1.korg(ch,0x19,m,s),0x49),m,s);
+ if(!st.unknown)return st;
  try{const d=await dump(m,s);if(!d.size)return {empty:true,name:''};return {empty:false,name:MK1.unitInfo(d.payload).name};}
- catch(e){if(st?.empty||/Korg/.test(e.message)||/Korg/.test(err?.message||''))return {empty:true,name:''};log('Slot '+m+'/'+s+': '+e.message);throw err||e;}
+ catch(e){log('Slot '+m+'/'+s+': '+e.message);return {empty:false,name:'(nome illeggibile)'};}
 }
 async function scanUnits(){busy=true;setUI();let n=0;$('uProg').max=48;
  try{for(const m of MK1.MODULES){rows[m.id]=[];for(let s=0;s<m.n;s++){let r;try{r={slot:s,...await readSlot(m.id,s)};}catch(e){r={slot:s,error:e.message};}rows[m.id][s]=r;$('uProg').value=++n;renderUnits();}}
@@ -474,7 +479,7 @@ function dropZone(el,onFile,hint){el.addEventListener('dragover',e=>{if([...(e.d
  el.addEventListener('dragleave',()=>el.classList.remove('drop'));
  el.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();el.classList.remove('drop');const f=e.dataTransfer?.files?.[0];if(f&&!busy)onFile(f);});}
 dropZone($('tab-lib'),f=>/\.json$/i.test(f.name)?takeBackup(f):takeUnitFile(f));
-async function dump(m,s){const a=await korgAsk(MK1.korg(ch,0x1a,m,s),0x4a,10000);return MK1.slotData(a,m,s);}
+async function dump(m,s){let last;for(let t=0;t<3;t++){const a=await korgAsk(MK1.korg(ch,0x1a,m,s),0x4a,10000);try{return MK1.slotData(a,m,s);}catch(e){last=e;if(!/incompleta/.test(e.message))throw e;log('Dump '+m+'/'+s+' incompleto, nuovo tentativo');await pause(400);}}throw last;}
 async function upload(m,s,payload){const f=MK1.uploadFrame(ch,m,s,payload);log('Invio unità: '+f.length+' byte SysEx, payload '+payload.length+' byte, CRC '+MK1.crc32(payload).toString(16));await korgAsk(f,0x23,30000);const r=await readSlot(m,s);rows[m]=rows[m]||[];rows[m][s]={slot:s,...r};return r;}
 $('uSend').onclick=async()=>{const m=MK1.MODULES.find(x=>x.id===sel.m),r=rows[sel.m]?.[sel.s];
  if(!confirm('Caricare '+unitFile.info.name+' in '+m.name+' '+(sel.s+1)+(r&&r.empty===false?' al posto di '+r.name:'')+'? I preset che usano questo slot risponderanno WAIT.'))return;
