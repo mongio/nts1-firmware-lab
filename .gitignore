@@ -1,0 +1,12 @@
+# Firmware is supplied and generated locally
+*.[vV][sS][bB]
+*.zip
+*.elf
+*.o
+__pycache__/
+zig-cache*/
+lab/host_test
+lab/NTS1*.html
+.venv/
+.DS_Store
+*.log
