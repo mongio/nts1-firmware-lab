@@ -6,8 +6,11 @@ const crc32=a=>{let c=0xffffffff;for(const b of a){c^=b;for(let i=0;i<8;i++)c=(c
 const pack=b=>{const o=[];for(let i=0;i<b.length;i+=7){const q=Array.from(b.slice(i,i+7));o.push(q.reduce((m,x,j)=>m|((x>>7)<<j),0),...q.map(x=>x&127));}return o;};
 const unpack=a=>{const o=[];for(let i=0;i<a.length;){const m=a[i++],n=Math.min(7,a.length-i);for(let j=0;j<n;j++)o.push(a[i++]|((m>>j&1)<<7));}return Uint8Array.from(o);};
 const le32=x=>[x&255,x>>>8&255,x>>>16&255,x>>>24&255];
-function unit(module,name,size=600){const p=new Uint8Array(size);p[0]=module;p[1]=3;p.set(le32(0x00010100),2);p.set(le32(7),6);p.set(le32(9),10);p.set(le32(0x00010000),14);
- const n=Buffer.from(name);p.fill(0,18,32);p.set(n.subarray(0,13),18);p.set(le32(module===4?2:0),32);for(let i=36;i<size;i++)p[i]=(i*31)&255;return p;}
+const MAGIC={4:'UOSC',1:'UMOD',2:'UDEL',3:'UREV'};
+function code(module,size){const c=new Uint8Array(size);c.set(Buffer.from(MAGIC[module]),0);for(let i=4;i<size;i++)c[i]=(i*31)&255;return c;}
+// Device image (what 4A carries): 1 KB header, code, 132-byte signature area
+function unit(module,name,size=600,plat=3){const c=code(module,size),d=new Uint8Array(1024+size+0x84);d[0]=module;d[1]=plat;d.set(le32(0x00010100),2);d.set(le32(7),6);d.set(le32(9),10);d.set(le32(0x00000100),14);
+ d.set(Buffer.from(name).subarray(0,13),18);d.set(le32(0x3fc>0?1:0),32);d[36]=0;d[37]=100;d[38]=0;d.set(Buffer.from('Drive'),39);d.set(le32(size),0x3fc);d.set(c,1024);return d;}
 function record(slot,osc){const r=new Uint8Array(112);r.set(Buffer.from('NPS1'),0);r[4]=slot;r[5]=1;const present=2**36-1;r.set(le32(present>>>0),8);r.set(le32(Math.floor(present/2**32)),12);
  for(let i=0;i<36;i++){const v=i===0?osc:100+i;r[16+2*i]=v&255;r[17+2*i]=v>>8;}for(let i=0;i<4;i++)r.set(le32(0x4b000001+i),88+4*i);r.set(le32(crc32(r.slice(0,108))),108);return r;}
 // ---------- device ----------
@@ -20,7 +23,7 @@ function handle(a){
  if(a[0]>>4===0xb){dev.cc.push(a);return;}
  if(a.join()==='240,66,80,0,2,247')return reply([240,66,80,1,0,2,87,1,0,0,1,0,20,0,247]);
  if(a[1]===66&&a[2]===48&&a[5]===87){const f=a[6],m=a[7],s=a[8],K=[240,66,48,0,1,87];
-  if(f===0x19){const u=dev.units[m]?.[s];const h=u?Array.from(u.slice(0,32)):Array(32).fill(0);return reply([...K,0x49,m,s,...pack(h),247]);}
+  if(f===0x19){const u=dev.units[m]?.[s];const h=u&&!(m===4&&s===2)?Array.from(u.slice(0,32)):Array(32).fill(0); /* OSC 3: status that looks empty, like the factory WAVES case */return reply([...K,0x49,m,s,...pack(h),247]);}
   if(f===0x1a){const u=dev.units[m]?.[s]||new Uint8Array(0);const raw=[...le32(u.length),...le32(u.length?crc32(u):0),...u];return reply([...K,0x4a,...(dev.dumpWithSlot?[m,s]:[]),...pack(raw),247]);}
   if(f===0x4a){const raw=unpack(a.slice(9,-1));const n=raw[0]|raw[1]<<8|raw[2]<<16|raw[3]<<24,c=(raw[4]|raw[5]<<8|raw[6]<<16|raw[7]<<24)>>>0,p=raw.slice(8);
    if(n!==p.length)return reply([...K,0x27,247]);if(crc32(p)!==c)return reply([...K,0x28,247]);if((p[0]&0x7f)!==m)return reply([...K,0x2c,247]);dev.units[m][s]=p;return reply([...K,0x23,247]);}
@@ -64,7 +67,7 @@ const blobBytes=b=>new Promise((ok,no)=>{const r=new window.FileReader();r.onloa
  assert.ok([...oscSel.options].some(o=>/U3 WAVES/.test(o.textContent))||[...window.document.querySelector('select[data-cc="53"]').options].some(o=>/U3 WAVES/.test(o.textContent)));
  // Load a deflated .ntkdigunit into OSC 5
  // macOS-style archive: folder entry, data descriptors (sizes only in the central directory), __MACOSX junk
- const pay=unit(4,'MARIOWAVE',36000),man=Buffer.from(JSON.stringify({header:{platform:'nutekt-digital',module:'osc',name:'MARIOWAVE'}}));
+ const pay=code(4,30000),man=Buffer.from(JSON.stringify({header:{platform:'nutekt-digital',module:'osc',api:'1.1-0',dev_id:7,prg_id:9,version:'0.1-0',name:'MARIOWAVE',num_param:1,params:[['Drive',0,100,'%']]}}));
  const loc=[],cen=[];let off=0;
  const add=(name,data,deflate)=>{const d=deflate?zlib.deflateRawSync(data):data,n=Buffer.from(name),flag=deflate?8:0,meth=deflate?8:0;
   const h=Buffer.alloc(30);h.writeUInt32LE(0x04034b50,0);h.writeUInt16LE(20,4);h.writeUInt16LE(flag,6);h.writeUInt16LE(meth,8);h.writeUInt16LE(n.length,26);
@@ -76,26 +79,42 @@ const blobBytes=b=>new Promise((ok,no)=>{const r=new window.FileReader();r.onloa
  const zip=new Uint8Array(Buffer.concat([...loc,cd,end]));
  $('uGrid').querySelectorAll('.slot')[4].click();setFile('uFile','mariowave.ntkdigunit',zip);await until(()=>/MARIOWAVE/.test($('uInfo').textContent),'file '+$('uInfo').textContent);
  assert.equal($('uSend').disabled,false);$('uSend').click();await until(()=>/Caricata: MARIOWAVE/.test($('uInfo').textContent),'upload '+$('uInfo').textContent);
- assert.deepEqual(Array.from(dev.units[4][4]),Array.from(pay));
+ const img=dev.units[4][4];assert.equal(img.length,1024+30000+0x84);assert.deepEqual([img[0],img[1]],[4,3]);assert.equal(Buffer.from(img.slice(18,27)).toString(),'MARIOWAVE');
+ assert.deepEqual(Array.from(img.slice(1024,1024+30000)),Array.from(pay));assert.equal(img[0x3fc]|img[0x3fd]<<8,30000&0xffff);assert.deepEqual(Array.from(img.slice(36,44)),[0,100,0,...Buffer.from('Drive')]);
  // Wrong module file: send stays off on a MOD slot
  $('uGrid').querySelectorAll('.slot')[18].click();assert.equal($('uSend').disabled,true);
  // Export OSC 3 (dump with and without slot bytes)
  for(const withSlot of [false,true]){dev.dumpWithSlot=withSlot;$('uGrid').querySelectorAll('.slot')[2].click();$('uExport').click();await until(()=>/Esportata: WAVES/.test($('uInfo').textContent),'export');
-  const z=await blobBytes(saved.at(-1));const files=await window.MK1.unzip(z.buffer);assert.deepEqual(Array.from(files['payload.bin']),Array.from(dev.units[4][2]));assert.equal(JSON.parse(Buffer.from(files['manifest.json'])).header.module,'osc');$('uInfo').textContent='';}
+  const z=await blobBytes(saved.at(-1));assert.equal(saved.at(-1).name,'WAVES.ntkdigunit');const files=await window.MK1.unzip(z.buffer);const u=dev.units[4][2];assert.deepEqual(Array.from(files['WAVES/payload.bin']),Array.from(u.slice(1024,1024+600)));const mh=JSON.parse(Buffer.from(files['WAVES/manifest.json'])).header;assert.equal(mh.module,'osc');assert.equal(mh.platform,'nutekt-digital');assert.deepEqual(mh.params,[['Drive',0,100,'%']]);$('uInfo').textContent='';}
  // Re-import the exported (stored) zip
  const exported=await blobBytes(saved.at(-1));const back=await window.MK1.readUnitFile('x.ntkdigunit',exported.buffer);assert.equal(back.info.name,'WAVES');
+ assert.deepEqual(Array.from(back.data),Array.from(dev.units[4][2]));
+ // A real prologue unit (Filanda) is accepted for the OSC column; drag & drop on OSC 7 places it there
+ const fil=new Uint8Array(fs.readFileSync('/home/claude/editor-lab/logue-suite/filanda-prologue/0.1.0/Filanda.prlgunit'));
+ const drop=(el,name,bytes)=>{const ev=new window.Event('drop',{bubbles:true,cancelable:true});ev.dataTransfer={types:['Files'],files:[{name,size:bytes.length,arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),text:async()=>Buffer.from(bytes).toString()}]};el.dispatchEvent(ev);};
+ drop($('uGrid').querySelectorAll('.slot')[6],'Filanda.prlgunit',fil);await until(()=>/FILANDA/.test($('uInfo').textContent),'drop '+$('uInfo').textContent);
+ assert.match($('uInfo').textContent,/OSC 7: libero · file: FILANDA \(OSC · prologue/);$('uSend').click();await until(()=>/Caricata: FILANDA/.test($('uInfo').textContent),'filanda '+$('uInfo').textContent);
+ assert.deepEqual([dev.units[4][6][0],dev.units[4][6][1]],[4,1]);
+ // Dropped anywhere in the page (here on a REVERB slot) a MOD unit goes to the first free MOD slot
+ const modzip=await blobBytes(window.MK1.zip([['m/manifest.json',Buffer.from(JSON.stringify({header:{platform:'minilogue-xd',module:'modfx',api:'1.1-0',dev_id:0,prg_id:1,version:'1.0-0',name:'WOBBLE',num_param:0,params:[]}}))],['m/payload.bin',code(1,800)]]));
+ drop($('uGrid').querySelectorAll('.slot')[40],'wobble.mnlgxdunit',modzip);await until(()=>/WOBBLE/.test($('uInfo').textContent),'drop mod');
+ assert.match($('uInfo').textContent,/^MOD 2: libero .*va in MOD/);
+ // Wrong code for the declared module, and an mkII unit, are refused
+ const badz=await blobBytes(window.MK1.zip([['b/manifest.json',Buffer.from(JSON.stringify({header:{platform:'nutekt-digital',module:'osc',api:'1.1-0',version:'1.0-0',name:'X',params:[]}}))],['b/payload.bin',code(2,100)]]));
+ drop($('tab-lib'),'x.ntkdigunit',badz);await until(()=>/File non valido: payload.bin non è un OSC \(UDEL\)/.test($('uInfo').textContent),'bad module');
+ setFile('uFile','x.nts1mkiiunit',new Uint8Array([0x7f,0x45,0x4c,0x46,1,2,3,4]));await until(()=>/mkII/.test($('uInfo').textContent),'mkII');
  // Presets
  $('pRead').click();await until(()=>/3 preset salvati, 29 slot vuoti/.test($('pInfo').textContent),'presets');
  assert.equal($('pGrid').querySelectorAll('.slot span')[5].textContent,'OSC utente 1');
  // Full backup, then wipe, then restore
  $('bFull').click();await until(()=>/Backup salvato e verificato/.test($('bInfo').textContent),'backup '+$('bInfo').textContent);
- const json=Buffer.from(await blobBytes(saved.at(-1)));const data=JSON.parse(json);assert.equal(data.presets.filter(p=>p.status==='ok').length,3);assert.equal(data.units.filter(u=>u.payload).length,3);
+ const json=Buffer.from(await blobBytes(saved.at(-1)));const data=JSON.parse(json);assert.equal(data.presets.filter(p=>p.status==='ok').length,3);assert.equal(data.units.filter(u=>u.payload).length,4);
  const before=dev.presets.map(r=>r&&Array.from(r)),units=JSON.stringify(Object.fromEntries(Object.entries(dev.units).map(([k,v])=>[k,Object.fromEntries(Object.entries(v).map(([s,p])=>[s,Array.from(p)]))])));
  dev.presets=new Array(32).fill(null);dev.presets[9]=record(9,1);delete dev.units[4][2];
- setFile('bFile','b.json',new Uint8Array(json));await until(()=>/3 preset, 3 unità/.test($('bInfo').textContent),'load backup '+$('bInfo').textContent);
+ setFile('bFile','b.json',new Uint8Array(json));await until(()=>/3 preset, 4 unità/.test($('bInfo').textContent),'load backup '+$('bInfo').textContent);
  $('bEmpty').checked=true;$('bRestoreP').click();await until(()=>/Ripristino verificato/.test($('bInfo').textContent),'restore '+$('bInfo').textContent);
  assert.deepEqual(dev.presets.map(r=>r&&Array.from(r)),before);
- $('bRestoreU').click();await until(()=>/Unità ripristinate: 3/.test($('bInfo').textContent),'units '+$('bInfo').textContent);
+ $('bRestoreU').click();await until(()=>/Unità ripristinate: 4/.test($('bInfo').textContent),'units '+$('bInfo').textContent);
  assert.equal(JSON.stringify(Object.fromEntries(Object.entries(dev.units).map(([k,v])=>[k,Object.fromEntries(Object.entries(v).map(([s,p])=>[s,Array.from(p)]))]))),units);
  // Busy synth: write refused with reason, nothing changed
  dev.busy='NOTE';$('pGrid').querySelectorAll('.slot')[0].click();$('pClear').click();await until(()=>/Non svuotato/.test($('pInfo').textContent),'busy');assert.match($('pInfo').textContent,/NOTE/);assert.ok(dev.presets[0]);dev.busy='';
@@ -104,6 +123,6 @@ const blobBytes=b=>new Promise((ok,no)=>{const r=new window.FileReader();r.onloa
  setFile('bFile','bad.json',new Uint8Array(Buffer.from(JSON.stringify(bad))));await until(()=>/File non valido/.test($('bInfo').textContent),'bad backup');assert.equal($('bRestoreP').disabled,true);
  // Only whitelisted messages were ever sent
  assert.ok(dev.sent.every(a=>a[0]>>4===0xb||(a[1]===66&&[0x19,0x1a,0x4a,0x1b].includes(a[6]))||a[1]===0x7d||a[2]===80));
- console.log('PASS r6 editor: identify + LAB r6, CC types, 48-slot inventory, .ntkdigunit deflate upload/export/reimport, preset read, full backup, verified restore of presets and units, busy gate, damaged backup refused');
+ console.log('PASS r6 editor: identify, status cross-checked with slot data, + LAB r6, CC types, 48-slot inventory, .ntkdigunit deflate upload/export/reimport, preset read, full backup, verified restore of presets and units, busy gate, damaged backup refused');
  window.close();process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1);});

@@ -31,7 +31,7 @@ article select{margin:0 0 14px}.bank{display:flex;justify-content:space-around;g
 .grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
 .slots{display:grid;gap:4px}.slot{display:flex;gap:8px;align-items:center;justify-content:space-between;text-align:left;width:100%;min-height:32px;padding:5px 10px;font-weight:400;font-size:13px}
 .slot b{font:12px var(--font);color:var(--soft);min-width:26px}.slot span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slot i{font-style:normal;font-size:11px;color:var(--soft)}
-.slot.sel{border-color:var(--accent);background:#20373a}.slot.empty span{color:#6f7b83}.slot.err span{color:var(--red)}
+.slot.sel{border-color:var(--accent);background:#20373a}.drop{outline:2px dashed var(--accent);outline-offset:2px}.slot.empty span{color:#6f7b83}.slot.err span{color:var(--red)}
 .presets{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 progress{width:100%;height:12px;margin-top:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#151a1e;border-radius:7px;padding:10px;max-height:220px;overflow:auto}pre:empty{display:none}
 details{margin-top:10px}summary{color:#8ed6ff;cursor:pointer}.hidden{display:none!important}
@@ -53,8 +53,8 @@ footer{margin:30px 0 10px;border-top:1px solid var(--line);padding-top:14px}
 <section id="tab-lib" class="hidden">
 <div class="box"><div class="spread row"><div><h2>Unità logue</h2><p>OSC 16, MOD 16, DELAY 8, REVERB 8. Lettura e caricamento usano i comandi SysEx originali Korg.</p></div><div class="row"><button id="uScan" disabled>Leggi unità installate</button></div></div>
 <div class="grid4" id="uGrid"></div>
-<div class="row" style="margin-top:14px"><label>File unità (.ntkdigunit)<input type="file" id="uFile" accept=".ntkdigunit,.zip,.bin"></label></div>
-<p class="status" id="uInfo">Scegli uno slot. Per sostituire un’unità conserva prima l’originale.</p>
+<div class="row" style="margin-top:14px"><label>File unità (.ntkdigunit, .prlgunit, .mnlgxdunit)<input type="file" id="uFile" accept=".ntkdigunit,.prlgunit,.mnlgxdunit,.zip"></label></div>
+<p class="status" id="uInfo">Trascina un file unità nella pagina o su uno slot, oppure sceglilo qui sopra. Le unità per prologue e minilogue xd vanno bene. Per sostituire un’unità conserva prima l’originale.</p>
 <div class="row"><button id="uSend" disabled>Carica nello slot</button><button id="uExport" disabled>Esporta unità</button><button id="uClear" class="danger" disabled>Svuota slot</button></div>
 <progress id="uProg" max="1" value="0"></progress></div>
 
@@ -254,15 +254,43 @@ var MK1={
   for(const off of [7,9]){try{const b=MK1.unpack(a.slice(off,-1));if(b.length<8)continue;const n=MK1.u32(b,0),c=MK1.u32(b,4),p=b.slice(8);if(n!==p.length)continue;if(n&&MK1.crc32(p)!==c)throw Error('CRC32 non coincide');return {size:n,crc:c,payload:p};}catch(e){if(/CRC/.test(e.message))throw e;}}
   throw Error('Dati unità non riconosciuti');
  },
- unitInfo(p){
-  if(p.length<36||p.length>0x8ff0)throw Error('Dimensione unità non valida ('+p.length+' byte)');
-  const t=MK1.u16(p,0),api=MK1.u32(p,2),mod=t&0x7f,plat=t>>8&0x7f,m=MK1.MODULES.find(x=>x.id===mod);
+ /* Device image of a logue SDK v1 unit (what 4A carries and 1A returns):
+    1024-byte user_prg_header_t built from manifest.json, then payload.bin
+    (load_size bytes, starts with UOSC/UMOD/UDEL/UREV), then the 132-byte signature area. */
+ HEADER:0x400,SIG:0x84,
+ MAGIC:{4:'UOSC',1:'UMOD',2:'UDEL',3:'UREV'},
+ PLATFORM:{'prologue':1,'minilogue-xd':2,'nutekt-digital':3},
+ PLATNAME:{1:'prologue',2:'minilogue xd',3:'NTS-1'},
+ unitInfo(d){
+  if(d.length<MK1.HEADER+4||d.length>0x8ff0)throw Error('Dimensione unità non valida ('+d.length+' byte)');
+  const t=MK1.u16(d,0),api=MK1.u32(d,2),mod=t&0x7f,plat=t>>8&0x7f,m=MK1.MODULES.find(x=>x.id===mod);
   if(!m)throw Error('Modulo sconosciuto '+mod);
   if(![1,2,3].includes(plat))throw Error('Unità per un’altra piattaforma ('+plat+')');
-  if((api>>16&0x7f)!==1||(api>>8&0x7f)>1)throw Error('API logue non supportata');
-  const name=String.fromCharCode(...p.slice(18,32)).split('\0')[0].replace(/[^\x20-\x7e]/g,'?').trim();
-  return {module:m,name:name||'(senza nome)',api,dev:MK1.u32(p,6),prg:MK1.u32(p,10),version:MK1.u32(p,14),params:MK1.u32(p,32)};
+  if((api>>16&0x7f)!==1||(api>>8&0x7f)>1)throw Error('API logue '+(api>>16&0x7f)+'.'+(api>>8&0x7f)+' non supportata dal NTS-1');
+  const load=MK1.u32(d,0x3fc);if(MK1.HEADER+load>d.length)throw Error('Codice più corto del dichiarato');
+  const n=MK1.u32(d,32);if(n>6)throw Error('Parametri non validi');
+  const txt=(o,l)=>String.fromCharCode(...d.slice(o,o+l)).split('\0')[0].replace(/[^\x20-\x7e]/g,'?').trim();
+  const params=[];for(let i=0;i<n;i++){const o=36+16*i;params.push([txt(o+3,13),(d[o]<<24)>>24,(d[o+1]<<24)>>24,d[o+2]]);}
+  return {module:m,platform:plat,name:txt(18,14)||'(senza nome)',api,dev:MK1.u32(d,6),prg:MK1.u32(d,10),version:MK1.u32(d,14),params,load};
  },
+ ver(s){const m=/^(\d+)\.(\d+)-(\d+)$/.exec(String(s||'').trim());if(!m)throw Error('Versione «'+s+'» non valida');return (m[1]<<16)|(m[2]<<8)|Number(m[3]);},
+ vstr:x=>(x>>16&0x7f)+'.'+(x>>8&0x7f)+'-'+(x&0x7f),
+ build(man,code){
+  const h=man?.header;if(!h)throw Error('manifest.json senza header');
+  const m=MK1.MODULES.find(x=>x.key===h.module);if(!m)throw Error('Modulo «'+h.module+'» sconosciuto');
+  const plat=MK1.PLATFORM[h.platform];if(!plat)throw Error('Piattaforma «'+h.platform+'» non compatibile');
+  if(String.fromCharCode(...code.slice(0,4))!==MK1.MAGIC[m.id])throw Error('payload.bin non è un '+m.name+' ('+String.fromCharCode(...code.slice(0,4)).replace(/[^\x20-\x7e]/g,'?')+')');
+  const d=new Uint8Array(MK1.HEADER+code.length+MK1.SIG),put=(o,x)=>d.set(MK1.le32(x>>>0),o);
+  d[0]=m.id;d[1]=plat;put(2,MK1.ver(h.api));put(6,Number(h.dev_id)||0);put(10,Number(h.prg_id)||0);put(14,MK1.ver(h.version));
+  const str=(o,t,l)=>{const b=new TextEncoder().encode(String(t||'')).slice(0,l);d.set(b,o);};
+  str(18,h.name,13);const ps=Array.isArray(h.params)?h.params:[];if(ps.length>6||(Number(h.num_param)||0)!==ps.length&&h.num_param!==undefined)throw Error('Parametri del manifest non validi');
+  put(32,ps.length);ps.forEach((q,i)=>{const o=36+16*i,min=Number(q[1]),max=Number(q[2]);if(!(min>=-100&&max<=100&&min<=max))throw Error('Parametro «'+q[0]+'» fuori limite');
+   d[o]=min&255;d[o+1]=max&255;d[o+2]=q[3]==='%'?(min<0?1:0):2;str(o+3,q[0],12);});
+  put(0x3fc,code.length);d.set(code,MK1.HEADER);return d;
+ },
+ split(d){const info=MK1.unitInfo(d);const code=d.slice(MK1.HEADER,MK1.HEADER+info.load);
+  const man={header:{platform:{1:'prologue',2:'minilogue-xd',3:'nutekt-digital'}[info.platform],module:info.module.key,api:MK1.vstr(info.api),dev_id:info.dev,prg_id:info.prg,version:MK1.vstr(info.version),name:info.name,num_param:info.params.length,
+   params:info.params.map(([n,a,b,t])=>[n,a,b,t===2?'':'%'])}};return {info,code,manifest:JSON.stringify(man,null,2)};},
  /* Built without spreading 40 KB as call arguments (engine argument limits). */
  uploadFrame(ch,m,s,p){if(!Number.isInteger(ch)||ch<0||ch>15)throw Error('Canale non valido');const raw=new Uint8Array(8+p.length);raw.set(MK1.le32(p.length),0);raw.set(MK1.le32(MK1.crc32(p)),4);raw.set(p,8);
   const body=MK1.pack(raw),f=new Uint8Array(10+body.length);f.set([240,66,48+ch,0,1,87,0x4a,m,s],0);f.set(body,9);f[f.length-1]=247;return f;},
@@ -309,13 +337,14 @@ var MK1={
   const endRec=Uint8Array.from([0x50,0x4b,5,6,0,0,0,0,entries.length,0,entries.length,0,...MK1.le32(csize),...MK1.le32(off),0,0]);
   return new Blob([...parts,...central,endRec],{type:'application/zip'});
  },
- manifest(info){const v=x=>(x>>16&0x7f)+'.'+(x>>8&0x7f)+'-'+(x&0x7f);return JSON.stringify({header:{platform:'nutekt-digital',module:info.module.key,api:v(info.api),dev_id:info.dev,prg_id:info.prg,version:v(info.version),name:info.name,num_param:info.params}},null,2);},
  async readUnitFile(name,buf){
   const b=new Uint8Array(buf);
-  if(MK1.u32(b,0)===0x04034b50){const f=await MK1.unzip(buf);const key=Object.keys(f).find(k=>/(^|\/)payload\.bin$/.test(k));if(!key)throw Error('payload.bin mancante');
-   let man=null;const mk=Object.keys(f).find(k=>/(^|\/)manifest\.json$/.test(k));if(mk)try{man=JSON.parse(new TextDecoder().decode(f[mk]))}catch{}
-   const info=MK1.unitInfo(f[key]);if(man?.header?.module&&man.header.module!==info.module.key)throw Error('Manifest e payload non coincidono');return {payload:f[key],info};}
-  return {payload:b,info:MK1.unitInfo(b)};
+  if(/\.nts1mkiiunit$/i.test(name)||MK1.u32(b,0)===0x464c457f)throw Error('unità per NTS-1 mkII (SDK 2): non compatibile con il primo NTS-1');
+  if(MK1.u32(b,0)!==0x04034b50)throw Error('serve un file .ntkdigunit, .prlgunit o .mnlgxdunit');
+  const f=await MK1.unzip(buf);const key=Object.keys(f).find(k=>/(^|\/)payload\.bin$/.test(k)),mk=Object.keys(f).find(k=>/(^|\/)manifest\.json$/.test(k));
+  if(!key||!mk)throw Error('manifest.json o payload.bin mancante');
+  let man;try{man=JSON.parse(new TextDecoder().decode(f[mk]));}catch{throw Error('manifest.json illeggibile');}
+  const data=MK1.build(man,f[key]);return {data,info:MK1.unitInfo(data)};
  }
 };
 </script>
@@ -398,28 +427,53 @@ function renderUnits(){const g=$('uGrid');g.textContent='';
  for(const m of MK1.MODULES){const col=document.createElement('div');const h=document.createElement('h3');h.textContent=m.name;h.style.margin='6px 0';col.append(h);const list=document.createElement('div');list.className='slots';
   for(let s=0;s<m.n;s++){const r=rows[m.id]?.[s];const b=document.createElement('button');b.className='slot'+(r?.empty?' empty':'')+(r?.error?' err':'')+(sel&&sel.m===m.id&&sel.s===s?' sel':'');
    const n=document.createElement('b');n.textContent=String(s+1).padStart(2,'0');const t=document.createElement('span');t.textContent=r?(r.error?'Errore':r.empty?'Libero':r.name):'—';
-   b.append(n,t);b.onclick=()=>{sel={m:m.id,s};renderUnits();unitText();setUI();};list.append(b);}
+   b.append(n,t);b.onclick=()=>{sel={m:m.id,s};renderUnits();unitText();setUI();};dropZone(b,f=>takeUnitFile(f,{m:m.id,s}));list.append(b);}
   col.append(list);g.append(col);}
 }
 function unitText(){const r=sel&&rows[sel.m]?.[sel.s],m=sel&&MK1.MODULES.find(x=>x.id===sel.m);let t=sel?m.name+' '+(sel.s+1)+': '+(r?(r.error||(r.empty?'libero':r.name)):'non letto'):'Scegli uno slot.';
- if(unitFile)t+=' · file: '+unitFile.info.name+' ('+unitFile.info.module.name+', '+unitFile.payload.length+' byte)'+(sel&&unitFile.info.module.id!==sel.m?' · tipo diverso dallo slot':'');$('uInfo').textContent=t;}
-async function readSlot(m,s){const a=await korgAsk(MK1.korg(ch,0x19,m,s),0x49);return MK1.slotStatus(a,m,s);}
+ if(unitFile)t+=' · file: '+unitFile.info.name+' ('+unitFile.info.module.name+' · '+MK1.PLATNAME[unitFile.info.platform]+' · '+unitFile.data.length+' byte)'+(sel&&unitFile.info.module.id!==sel.m?' · tipo diverso dallo slot':'');$('uInfo').textContent=t;}
+/* Slot status (19h) is only a quick look: an empty or unreadable answer, or a name
+   that does not look like one, is checked against the slot data itself (1Ah),
+   whose 1 KB header is the one the loader validates. */
+async function readSlot(m,s){
+ let st=null,err=null;
+ try{st=MK1.slotStatus(await korgAsk(MK1.korg(ch,0x19,m,s),0x49),m,s);}catch(e){err=e;}
+ if(st&&!st.empty&&/^[\x20-\x7e]{1,13}$/.test(st.name)&&st.name!=='(senza nome)')return st;
+ try{const d=await dump(m,s);if(!d.size)return {empty:true,name:''};const i=MK1.unitInfo(d.payload);return {empty:false,name:i.name};}
+ catch(e){if(st?.empty||/Korg/.test(e.message)||/Korg/.test(err?.message||''))return {empty:true,name:''};throw err||e;}
+}
 async function scanUnits(){busy=true;setUI();let n=0;$('uProg').max=48;
- try{for(const m of MK1.MODULES){rows[m.id]=[];for(let s=0;s<m.n;s++){let r;try{r={slot:s,...await readSlot(m.id,s)};}catch(e){r={slot:s,error:e.message};if(/Korg/.test(e.message))r={slot:s,empty:true,name:''};}rows[m.id][s]=r;$('uProg').value=++n;renderUnits();}}
+ try{for(const m of MK1.MODULES){rows[m.id]=[];for(let s=0;s<m.n;s++){let r;try{r={slot:s,...await readSlot(m.id,s)};}catch(e){r={slot:s,error:e.message};}rows[m.id][s]=r;$('uProg').value=++n;renderUnits();}}
   $('uInfo').textContent='Inventario letto: 48 posizioni.';buildEditor();}
  catch(e){$('uInfo').textContent='Lettura interrotta: '+e.message;}finally{busy=false;setUI();}}
 $('uScan').onclick=scanUnits;
-$('uFile').onchange=async()=>{unitFile=null;const f=$('uFile').files[0];if(f)try{unitFile=await MK1.readUnitFile(f.name,await f.arrayBuffer());}catch(e){$('uInfo').textContent='File non valido: '+e.message;setUI();return;}unitText();setUI();};
+/* Automatic placement: a unit goes to its own column (OSC, MOD, DELAY, REVERB).
+   Dropped on a slot of that column it takes that slot, otherwise the selected slot
+   if it is in the right column, otherwise the first free slot. */
+async function takeUnitFile(f,target){
+ unitFile=null;
+ try{unitFile=await MK1.readUnitFile(f.name,await f.arrayBuffer());}catch(e){$('uInfo').textContent='File non valido: '+e.message;setUI();return;}
+ const m=unitFile.info.module.id,list=rows[m]||[],col=MK1.MODULES.find(x=>x.id===m);let note='';
+ if(target&&target.m===m)sel=target;
+ else{if(target)note=' · rilasciata su '+MK1.MODULES.find(x=>x.id===target.m).name+', va in '+col.name;
+  if(!(sel&&sel.m===m)){const free=list.findIndex(r=>r&&r.empty===true);sel={m,s:free>=0?free:0};if(free<0)note+=list.length?' · nessuno slot libero: scegli quale sostituire':' · leggi le unità installate per trovare uno slot libero';}}
+ renderUnits();unitText();if(note)$('uInfo').textContent+=note;setUI();
+}
+$('uFile').onchange=()=>{const f=$('uFile').files[0];if(f)takeUnitFile(f);};
+function dropZone(el,onFile,hint){el.addEventListener('dragover',e=>{if([...(e.dataTransfer?.types||[])].includes('Files')){e.preventDefault();e.stopPropagation();el.classList.add('drop');}});
+ el.addEventListener('dragleave',()=>el.classList.remove('drop'));
+ el.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();el.classList.remove('drop');const f=e.dataTransfer?.files?.[0];if(f&&!busy)onFile(f);});}
+dropZone($('tab-lib'),f=>/\.json$/i.test(f.name)?takeBackup(f):takeUnitFile(f));
 async function dump(m,s){const a=await korgAsk(MK1.korg(ch,0x1a,m,s),0x4a,10000);return MK1.slotData(a);}
 async function upload(m,s,payload){const f=MK1.uploadFrame(ch,m,s,payload);log('Invio unità: '+f.length+' byte SysEx, payload '+payload.length+' byte, CRC '+MK1.crc32(payload).toString(16));await korgAsk(f,0x23,30000);const r=await readSlot(m,s);rows[m]=rows[m]||[];rows[m][s]={slot:s,...r};return r;}
 $('uSend').onclick=async()=>{const m=MK1.MODULES.find(x=>x.id===sel.m),r=rows[sel.m]?.[sel.s];
  if(!confirm('Caricare '+unitFile.info.name+' in '+m.name+' '+(sel.s+1)+(r&&r.empty===false?' al posto di '+r.name:'')+'? I preset che usano questo slot risponderanno WAIT.'))return;
  busy=true;setUI();$('uInfo').textContent='Invio in corso: non scollegare.';
- try{const n=await upload(sel.m,sel.s,unitFile.payload);if(n.empty!==false||n.name!==unitFile.info.name)throw Error('lo slot ora contiene «'+(n.name||'niente')+'»');$('uInfo').textContent='Caricata: '+n.name+'.';}
+ try{const n=await upload(sel.m,sel.s,unitFile.data);if(n.empty!==false||n.name!==unitFile.info.name)throw Error('lo slot ora contiene «'+(n.name||'niente')+'»');$('uInfo').textContent='Caricata: '+n.name+'.';}
  catch(e){$('uInfo').textContent='Caricamento non confermato: '+e.message;}finally{busy=false;renderUnits();buildEditor();setUI();}};
 function save(name,blob){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),3000);}
-$('uExport').onclick=async()=>{busy=true;setUI();try{const d=await dump(sel.m,sel.s),info=MK1.unitInfo(d.payload);
- save(info.name.replace(/[^\w.-]+/g,'_')+'.ntkdigunit',MK1.zip([['manifest.json',new TextEncoder().encode(MK1.manifest(info))],['payload.bin',d.payload]]));$('uInfo').textContent='Esportata: '+info.name+' ('+d.size+' byte, CRC verificato).';}
+$('uExport').onclick=async()=>{busy=true;setUI();try{const d=await dump(sel.m,sel.s),x=MK1.split(d.payload),info=x.info;const base=info.name.replace(/[^\w.-]+/g,'_')||'unit';
+ save(base+({1:'.prlgunit',2:'.mnlgxdunit',3:'.ntkdigunit'}[info.platform]),MK1.zip([[base+'/manifest.json',new TextEncoder().encode(x.manifest)],[base+'/payload.bin',x.code]]));$('uInfo').textContent='Esportata: '+info.name+' ('+d.size+' byte, CRC verificato).';}
  catch(e){$('uInfo').textContent='Esportazione non riuscita: '+e.message;}finally{busy=false;setUI();}};
 $('uClear').onclick=async()=>{const m=MK1.MODULES.find(x=>x.id===sel.m);if(!confirm('Svuotare '+m.name+' '+(sel.s+1)+'?'))return;busy=true;setUI();
  try{await korgAsk(MK1.korg(ch,0x1b,sel.m,sel.s),0x23,10000);rows[sel.m][sel.s]={slot:sel.s,...await readSlot(sel.m,sel.s)};$('uInfo').textContent='Slot svuotato.';}catch(e){$('uInfo').textContent='Operazione non confermata: '+e.message;}finally{busy=false;renderUnits();buildEditor();setUI();}};
@@ -447,12 +501,13 @@ async function makeBackup(full){busy=true;setUI();const p=$('bProg');p.max=32+(f
   $('bInfo').textContent=bad?'Backup salvato con '+bad+' posizioni non lette: non considerarlo completo.':'Backup salvato e verificato (CRC di ogni preset'+(full?' e unità':'')+').';}
  catch(e){$('bInfo').textContent='Backup interrotto: '+e.message;}finally{busy=false;setUI();}}
 $('bFull').onclick=()=>makeBackup(true);$('bPresets').onclick=()=>makeBackup(false);
-$('bFile').onchange=async()=>{backup=null;const f=$('bFile').files[0];if(!f){setUI();return;}
+$('bFile').onchange=()=>{const f=$('bFile').files[0];if(f)takeBackup(f);else{backup=null;setUI();}};
+async function takeBackup(f){backup=null;
  try{const d=JSON.parse(await f.text());if(d.format!=='NTS1-mkI-LAB-backup'||!Array.isArray(d.presets)||d.presets.length!==32)throw Error('formato sconosciuto');
   for(const p of d.presets){if(p.status==='ok'){const r=unb64(p.record);if(r.length!==112||MK1.crc32(r.slice(0,108))!==MK1.u32(r,108)||r[4]!==p.slot)throw Error('preset P'+(p.slot+1)+' danneggiato');p.bytes=r;}}
   for(const u of d.units||[])if(u.payload){u.bytes=unb64(u.payload);if(MK1.crc32(u.bytes)!==u.crc)throw Error('unità '+u.name+' danneggiata');MK1.unitInfo(u.bytes);}
   backup=d;$('bInfo').textContent='Backup del '+d.created.slice(0,10)+': '+d.presets.filter(p=>p.status==='ok').length+' preset, '+(d.units||[]).filter(u=>u.payload).length+' unità.';}
- catch(e){$('bInfo').textContent='File non valido: '+e.message;}setUI();};
+ catch(e){$('bInfo').textContent='File non valido: '+e.message;}setUI();}
 $('bRestoreP').onclick=async()=>{const clear=$('bEmpty').checked;if(!confirm('Scrivere i preset del backup nel synth'+(clear?' e svuotare gli slot vuoti nel backup':'')+'? Gli slot coinvolti vengono sovrascritti.'))return;
  busy=true;setUI();const p=$('bProg');p.max=32;p.value=0;let done=0,fail=[];
  try{for(const x of backup.presets){try{if(x.status==='ok'){await labWrite(2,[x.slot,...MK1.pack(x.bytes)]);const back=await readPreset(x.slot);if(back.status!=='ok'||b64(back.record)!==x.record)throw Error('rilettura diversa');done++;}else if(x.status==='empty'&&clear){await labWrite(3,[x.slot]);done++;}}catch(e){fail.push('P'+(x.slot+1)+': '+e.message);if(/occupato/.test(e.message))break;}p.value=x.slot+1;}
