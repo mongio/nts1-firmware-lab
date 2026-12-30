@@ -22,7 +22,7 @@ assert display[-1]=='ERR ' and tempo()==3300
 exec(src)
 flash[:]=snapshot
 u.mem_write(0x2000bd0c,struct.pack('<H',1300))
-act(0,100);print('R5 load R4 bank',tempo(),display)
+act(0,100);print('current load R4 bank',tempo(),display)
 assert display[-1]=='LOAD' and tempo()==1300 and bytes(flash)==snapshot
 assert u.mem_read(0x2000b992,2)==struct.pack('<H',234)
 act(1,1000);assert display[-1]=='SAVE' and timers[-1]==1000
@@ -31,4 +31,4 @@ for t,bpm in enumerate([1200,0,6000,1300]):
  u.mem_write(0x2000b992,b'\0\0')
  act(0,2000+1000*t)
  assert display[-1]=='LOAD' and tempo()==bpm and u.mem_read(0x2000b992,2)==struct.pack('<H',234)
-print('PASS R4 error reproduced, R5 recalls R4 preset and R5 overwrite, live tempo preserved')
+print('PASS R4 error reproduced, current build recalls R4 preset and overwrites it, live tempo preserved')

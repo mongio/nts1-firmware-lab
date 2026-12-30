@@ -23,4 +23,7 @@ int mk1_recall(mk1_native*,const ps_patch*);
 int mk1_save(mk1_storage*,unsigned);
 int mk1_load(mk1_storage*,unsigned);
 int mk1_read(mk1_storage*,unsigned,ps_patch*);
+/* r6 backup/restore: raw committed record, store a validated patch or clear (NULL). */
+int mk1_read_raw(mk1_storage*,unsigned,uint8_t out[PS_REC_BYTES]);
+int mk1_put(mk1_storage*,unsigned,const ps_patch*);
 #endif

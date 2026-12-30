@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NTS-1 mkI LAB r6 • Editor, Librarian e installer USB</title>
+<style>
+*{box-sizing:border-box}:root{color-scheme:dark;--bg:#101317;--line:#393f45;--panel:#1b2025;--ink:#f2f3ef;--soft:#aab7bf;--accent:#78efd2;--orange:#ffab69;--red:#ff7a6b;--font:ui-monospace,'SFMono-Regular',Consolas,monospace}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{width:min(1120px,94%);margin:26px auto}header,.row,nav,footer,.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer,.spread{justify-content:space-between}header{margin-bottom:22px}.brand{gap:9px}
+h1,h2,h3,p{margin:0}h1{font-size:29px;letter-spacing:-1.6px}h1 em{font-size:19px;font-style:normal;color:var(--soft);letter-spacing:-.7px}
+.tag,small,output,code,.kicker,footer,pre{font:12px/1.45 var(--font);letter-spacing:.04em}
+.tag{color:var(--accent);border:1px solid #47726b;padding:3px 7px;border-radius:4px}.tag.warn{color:var(--orange);border-color:#7a5a3e}
+small,.kicker,footer{color:var(--soft)}.kicker{letter-spacing:.13em;text-transform:uppercase}
+h2{font-size:24px;letter-spacing:-.7px;margin-bottom:8px}h3{font-size:17px}p{color:#bdc7cd;max-width:75ch;margin:6px 0}strong{color:var(--ink)}a{color:#8ed6ff}
+button,select,input[type=file]{min-height:39px;border:1px solid #4b535b;border-radius:7px;background:#282f36;color:var(--ink);font:600 14px system-ui;padding:9px 14px;cursor:pointer;max-width:100%}
+input[type=file]{font-weight:400;padding:7px}
+button:disabled,select:disabled{opacity:.52;cursor:default}button:hover:enabled{border-color:var(--accent)}:focus-visible{outline:2px solid #faf9e9;outline-offset:3px}
+nav{gap:3px;background:#242a30;border-radius:9px;padding:4px}nav button{background:transparent;color:var(--soft);border:none;min-height:34px;padding:7px 17px}
+nav .on,.primary{background:var(--accent);color:#08211c;border-color:transparent}.danger:enabled{background:#5c2a22;border-color:#8c3626}
+.box,.card,article{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:19px;margin:14px 0}
+.ports{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;align-items:end}.ports label{min-width:0}
+select{display:block;width:100%;margin-top:5px;text-overflow:ellipsis}label{color:var(--soft);font-size:13px}
+.status{color:var(--soft);font-size:13px;margin-top:10px}.ok{color:var(--accent)}.bad{color:var(--red)}.warn{color:#ffd090}
+#controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:13px;margin:14px 0}
+article{--tone:var(--accent);margin:0;padding:17px 18px 20px}article.o{--tone:var(--orange)}
+article h3{display:flex;align-items:center;gap:9px;margin-bottom:12px}article h3:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--tone)}
+article select{margin:0 0 14px}.bank{display:flex;justify-content:space-around;gap:8px}
+.knob{text-align:center;flex:1;min-width:0;display:grid;justify-items:center;gap:3px;font-size:13px}
+.dial{--r:0deg;position:relative;width:min(70px,90%);aspect-ratio:1;border-radius:50%;touch-action:none;cursor:ns-resize;background:conic-gradient(from 220deg,var(--tone) 0deg var(--r),#434b51 var(--r) 280deg,transparent 280deg)}
+.dial:before{content:"";position:absolute;inset:4px;border-radius:50%;background:linear-gradient(145deg,#404750,#171a1e);border:5px solid var(--panel);box-shadow:inset 0 1px 3px #73787f,inset 0 -3px 7px #090a0d}
+.knob output{color:var(--soft)}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.slots{display:grid;gap:4px}.slot{display:flex;gap:8px;align-items:center;justify-content:space-between;text-align:left;width:100%;min-height:32px;padding:5px 10px;font-weight:400;font-size:13px}
+.slot b{font:12px var(--font);color:var(--soft);min-width:26px}.slot span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slot i{font-style:normal;font-size:11px;color:var(--soft)}
+.slot.sel{border-color:var(--accent);background:#20373a}.slot.empty span{color:#6f7b83}.slot.err span{color:var(--red)}
+.presets{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+progress{width:100%;height:12px;margin-top:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#151a1e;border-radius:7px;padding:10px;max-height:220px;overflow:auto}pre:empty{display:none}
+details{margin-top:10px}summary{color:#8ed6ff;cursor:pointer}.hidden{display:none!important}
+footer{margin:30px 0 10px;border-top:1px solid var(--line);padding-top:14px}
+#write:enabled{background:#8c3626}#writeStatus,#probeStatus{font-weight:bold}#portStatus{color:#ffd090;font-weight:600}#trace{max-height:250px}
+</style></head><body><main>
+<header><div class="brand"><h1>NTS-1 mkI LAB <em>r6</em></h1><span class="tag">M1.20 · PANNELLO P1.00</span><span class="tag warn">SPERIMENTALE</span></div>
+<nav><button data-tab="edit" class="on">Editor MIDI</button><button data-tab="lib">Librarian</button><button data-tab="inst">Installer USB</button></nav></header>
+
+<section id="conn" class="box"><div class="spread row"><div><p class="kicker">Connessione · accensione normale</p><p>Collega un solo NTS-1 prima serie. Usa Chrome o Edge e consenti MIDI con SysEx.</p></div><button id="cConnect" class="primary">Connetti MIDI</button></div>
+<div class="ports" style="margin-top:12px"><label>Ingresso<select id="cIn"></select></label><label>Uscita<select id="cOut"></select></label><label>Canale<select id="cCh"></select></label></div>
+<p class="status" id="cStatus">MIDI non ancora attivo.</p></section>
+
+<section id="tab-edit">
+<div class="row spread"><p>Le manopole inviano CC sul canale scelto. Il NTS-1 non restituisce il suono corrente, quindi l’editor parte dai valori che imposti qui. Per salvare usa SAVE sullo strumento.</p><button id="eAll" disabled>Invia tutto</button></div>
+<div id="controls"></div>
+</section>
+
+<section id="tab-lib" class="hidden">
+<div class="box"><div class="spread row"><div><h2>Unità logue</h2><p>OSC 16, MOD 16, DELAY 8, REVERB 8. Lettura e caricamento usano i comandi SysEx originali Korg.</p></div><div class="row"><button id="uScan" disabled>Leggi unità installate</button></div></div>
+<div class="grid4" id="uGrid"></div>
+<div class="row" style="margin-top:14px"><label>File unità (.ntkdigunit)<input type="file" id="uFile" accept=".ntkdigunit,.zip,.bin"></label></div>
+<p class="status" id="uInfo">Scegli uno slot. Per sostituire un’unità conserva prima l’originale.</p>
+<div class="row"><button id="uSend" disabled>Carica nello slot</button><button id="uExport" disabled>Esporta unità</button><button id="uClear" class="danger" disabled>Svuota slot</button></div>
+<progress id="uProg" max="1" value="0"></progress></div>
+
+<div class="box"><div class="spread row"><div><h2>Preset · P01 – P32</h2><p>Serve il firmware LAB r6. Il backup copia i 32 slot esattamente come sono in memoria, con l’impronta delle unità usate.</p></div><div class="row"><button id="pRead" disabled>Leggi preset</button></div></div>
+<div class="slots presets" id="pGrid"></div>
+<p class="status" id="pInfo">Preset non letti.</p>
+<div class="row"><button id="pClear" class="danger" disabled>Svuota preset scelto</button></div></div>
+
+<div class="box"><h2>Backup</h2><p>Il backup completo contiene i 32 preset e i dati delle 48 posizioni logue. Un preset richiama le unità tramite la loro impronta: se cambi un’unità, il LOAD di quel preset risponde WAIT.</p>
+<div class="row"><button id="bFull" disabled>Backup completo</button><button id="bPresets" disabled>Backup solo preset</button></div>
+<div class="row" style="margin-top:12px"><label>File di backup (.json)<input type="file" id="bFile" accept=".json"></label></div>
+<label><input type="checkbox" id="bEmpty"> Svuota anche gli slot preset che nel backup sono vuoti</label>
+<div class="row" style="margin-top:8px"><button id="bRestoreP" class="danger" disabled>Ripristina preset</button><button id="bRestoreU" class="danger" disabled>Ripristina unità</button></div>
+<progress id="bProg" max="1" value="0"></progress><p class="status" id="bInfo">Nessun file scelto.</p></div>
+<details><summary>Registro MIDI</summary><pre id="lLog"></pre></details>
+</section>
+
+<section id="tab-inst" class="hidden">
+<div class="box"><p class="kicker">Installer USB · modalità update</p><p>Per installare tieni premuto OSC mentre colleghi il cavo USB e controlla che sul display compaia S.uPd. Questa sezione usa porte proprie e non invia nulla finché non lo chiedi.</p></div>
+<!--INSTALLER-->
+</section>
+<footer><span>NTS-1 mkI LAB r6 · firmware sperimentale non ufficiale per Korg NTS-1 digital kit prima serie. Non per mkII.</span><span>SysEx MK1 v1</span></footer>
+</main>
+<script data-part="app" id="protocol">
+'use strict';
+var MK1={
+ MODULES:[{id:4,key:'osc',name:'OSC',n:16},{id:1,key:'modfx',name:'MOD',n:16},{id:2,key:'delfx',name:'DELAY',n:8},{id:3,key:'revfx',name:'REVERB',n:8}],
+ NAK:{0x24:'NAK',0x26:'formato dati',0x27:'dimensione',0x28:'CRC',0x29:'destinazione',0x2a:'API',0x2b:'dimensione per il modulo',0x2c:'modulo',0x2d:'slot',0x2e:'formato',0x2f:'errore interno'},
+ STATUS:['OK','vuoto','occupato','errore memoria','dati estranei o non validi','richiesta non valida'],
+ crc32(a){let c=0xffffffff;for(const b of a){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;},
+ pack(b){const o=[];for(let i=0;i<b.length;i+=7){const q=Array.from(b.slice(i,i+7));o.push(q.reduce((m,x,j)=>m|((x>>7)<<j),0),...q.map(x=>x&127));}return o;},
+ unpack(a){const o=[];for(let i=0;i<a.length;){const m=a[i++],n=Math.min(7,a.length-i);if(m>127||!n||m>>n)throw Error('Codifica 7 bit non valida');for(let j=0;j<n;j++){const v=a[i++];if(v>127)throw Error('Byte MIDI non valido');o.push(v|((m>>j&1)<<7));}}return Uint8Array.from(o);},
+ u16:(b,i)=>b[i]|b[i+1]<<8, u32:(b,i)=>(b[i]|b[i+1]<<8|b[i+2]<<16|b[i+3]<<24)>>>0,
+ le32:x=>[x&255,x>>>8&255,x>>>16&255,x>>>24&255],
+ korg(ch,...v){if(!Number.isInteger(ch)||ch<0||ch>15)throw Error('Canale non valido');return [240,66,48+ch,0,1,87,...v,247];},
+ isKorg(a,ch){return a.length>=8&&a[0]===240&&a[1]===66&&a[2]===48+ch&&a[3]===0&&a[4]===1&&a[5]===87&&a[a.length-1]===247;},
+ identify(a,e){if(a.length!==15||a[0]!==240||a[1]!==66||a[2]!==80||a[3]!==1||a[4]>15||a[5]!==e||a[6]!==87||a[14]!==247)return null;return {channel:a[4],version:(a[10]+128*a[11])+'.'+String(a[12]+128*a[13]).padStart(2,'0')};},
+ slotStatus(a,m,s){
+  if(a[7]!==m||a[8]!==s)throw Error('Slot diverso');
+  const b=MK1.unpack(a.slice(9,-1));
+  if(b.length<32||b.every(x=>x===255)||b.every(x=>x===0))return {empty:true,name:''};
+  const name=String.fromCharCode(...b.slice(18,32)).split('\0')[0].replace(/[^\x20-\x7e]/g,'?').trim();
+  return {empty:false,name:name||'(senza nome)',header:Array.from(b.slice(0,32))};
+ },
+ slotData(a){
+  /* Korg 4A: [size u32][crc32 u32][payload]; the slot bytes in front are optional. */
+  for(const off of [7,9]){try{const b=MK1.unpack(a.slice(off,-1));if(b.length<8)continue;const n=MK1.u32(b,0),c=MK1.u32(b,4),p=b.slice(8);if(n!==p.length)continue;if(n&&MK1.crc32(p)!==c)throw Error('CRC32 non coincide');return {size:n,crc:c,payload:p};}catch(e){if(/CRC/.test(e.message))throw e;}}
+  throw Error('Dati unità non riconosciuti');
+ },
+ unitInfo(p){
+  if(p.length<36||p.length>0x8ff0)throw Error('Dimensione unità non valida ('+p.length+' byte)');
+  const t=MK1.u16(p,0),api=MK1.u32(p,2),mod=t&0x7f,plat=t>>8&0x7f,m=MK1.MODULES.find(x=>x.id===mod);
+  if(!m)throw Error('Modulo sconosciuto '+mod);
+  if(![1,2,3].includes(plat))throw Error('Unità per un’altra piattaforma ('+plat+')');
+  if((api>>16&0x7f)!==1||(api>>8&0x7f)>1)throw Error('API logue non supportata');
+  const name=String.fromCharCode(...p.slice(18,32)).split('\0')[0].replace(/[^\x20-\x7e]/g,'?').trim();
+  return {module:m,name:name||'(senza nome)',api,dev:MK1.u32(p,6),prg:MK1.u32(p,10),version:MK1.u32(p,14),params:MK1.u32(p,32)};
+ },
+ uploadFrame(ch,m,s,p){const raw=[...MK1.le32(p.length),...MK1.le32(MK1.crc32(p)),...p];return MK1.korg(ch,0x4a,m,s,...MK1.pack(raw));},
+ /* LAB SysEx MK1 v1 */
+ lab:(op,...a)=>[240,0x7d,0x4d,0x4b,0x31,1,op,...a,247],
+ isLab:(a,op)=>a.length>=9&&a[0]===240&&a[1]===0x7d&&a[2]===0x4d&&a[3]===0x4b&&a[4]===0x31&&a[5]===0x41&&a[6]===op&&a[a.length-1]===247,
+ record(a){
+  const b=MK1.unpack(a.slice(9,-1));if(b.length!==112)throw Error('Record di '+b.length+' byte');
+  if(String.fromCharCode(...b.slice(0,4))!=='NPS1'||b[4]!==a[8]||b[5]!==1)throw Error('Intestazione preset errata');
+  if(MK1.crc32(b.slice(0,108))!==MK1.u32(b,108))throw Error('CRC preset errato');
+  return b;
+ },
+ recordInfo(b){const v=[];for(let i=0;i<36;i++)v.push(MK1.u16(b,16+2*i));return {osc:v[0],filter:v[2],eg:v[1],mod:v[3],delay:v[4],reverb:v[5],values:v,units:[0,1,2,3].map(i=>MK1.u32(b,88+4*i))};},
+ /* Minimal ZIP: stored or deflate (DecompressionStream) */
+ async unzip(buf){
+  const b=new Uint8Array(buf),files={};let i=0;
+  while(i+30<=b.length&&MK1.u32(b,i)===0x04034b50){
+   const flag=MK1.u16(b,i+6),method=MK1.u16(b,i+8),csize=MK1.u32(b,i+18),nlen=MK1.u16(b,i+26),xlen=MK1.u16(b,i+28);
+   if(flag&8)throw Error('ZIP con descrittore non supportato');
+   const name=new TextDecoder().decode(b.slice(i+30,i+30+nlen)),start=i+30+nlen+xlen,data=b.slice(start,start+csize);
+   if(method===0)files[name]=data;
+   else if(method===8){if(typeof DecompressionStream!=='function')throw Error('Browser senza DecompressionStream: usa Chrome o Edge recenti');const out=await new Response(new Response(data).body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();files[name]=new Uint8Array(out);}
+   else throw Error('Compressione ZIP '+method+' non supportata');
+   i=start+csize;
+  }
+  return files;
+ },
+ zip(entries){
+  const parts=[],central=[];let off=0;const enc=new TextEncoder();
+  for(const [name,data] of entries){const n=enc.encode(name),c=MK1.crc32(data);
+   const h=[0x50,0x4b,3,4,20,0,0,0,0,0,0,0,0,0,...MK1.le32(c),...MK1.le32(data.length),...MK1.le32(data.length),n.length&255,n.length>>8,0,0];
+   parts.push(Uint8Array.from(h),n,data);
+   central.push(Uint8Array.from([0x50,0x4b,1,2,20,0,20,0,0,0,0,0,0,0,0,0,...MK1.le32(c),...MK1.le32(data.length),...MK1.le32(data.length),n.length&255,n.length>>8,0,0,0,0,0,0,0,0,0,0,0,0,...MK1.le32(off)]),n);
+   off+=h.length+n.length+data.length;}
+  const csize=central.reduce((a,x)=>a+x.length,0);
+  const endRec=Uint8Array.from([0x50,0x4b,5,6,0,0,0,0,entries.length,0,entries.length,0,...MK1.le32(csize),...MK1.le32(off),0,0]);
+  return new Blob([...parts,...central,endRec],{type:'application/zip'});
+ },
+ manifest(info){const v=x=>(x>>16&0x7f)+'.'+(x>>8&0x7f)+'-'+(x&0x7f);return JSON.stringify({header:{platform:'nutekt-digital',module:info.module.key,api:v(info.api),dev_id:info.dev,prg_id:info.prg,version:v(info.version),name:info.name,num_param:info.params}},null,2);},
+ async readUnitFile(name,buf){
+  const b=new Uint8Array(buf);
+  if(MK1.u32(b,0)===0x04034b50){const f=await MK1.unzip(buf);const key=Object.keys(f).find(k=>/(^|\/)payload\.bin$/.test(k));if(!key)throw Error('payload.bin mancante');
+   let man=null;const mk=Object.keys(f).find(k=>/(^|\/)manifest\.json$/.test(k));if(mk)try{man=JSON.parse(new TextDecoder().decode(f[mk]))}catch{}
+   const info=MK1.unitInfo(f[key]);if(man?.header?.module&&man.header.module!==info.module.key)throw Error('Manifest e payload non coincidono');return {payload:f[key],info};}
+  return {payload:b,info:MK1.unitInfo(b)};
+ }
+};
+</script>
+<script data-part="app" id="app">
+(()=>{'use strict';
+const $=id=>document.getElementById(id);
+for(const b of document.querySelectorAll('nav button[data-tab]'))b.onclick=()=>{for(const x of document.querySelectorAll('nav button'))x.classList.toggle('on',x===b);for(const t of ['edit','lib','inst'])$('tab-'+t).classList.toggle('hidden',t!==b.dataset.tab);$('conn').classList.toggle('hidden',b.dataset.tab==='inst');};
+const hex=a=>Array.from(a.length>40?a.slice(0,24):a,x=>x.toString(16).padStart(2,'0')).join(' ')+(a.length>40?' … '+a.length+' byte':'');
+function log(t){$('lLog').textContent=(new Date().toLocaleTimeString()+' '+t+'\n'+$('lLog').textContent).slice(0,30000);}
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+let access=null,inp=null,out=null,ch=0,device=null,lab=null,busy=false,waiting=null;
+for(let i=0;i<16;i++){const o=document.createElement('option');o.value=i;o.textContent=String(i+1);$('cCh').append(o);}
+function rx(e){const a=Array.from(e.data);if(a[0]===240)log('IN '+hex(a));if(waiting&&waiting.match(a)){const w=waiting;waiting=null;clearTimeout(w.timer);w.resolve(a);}}
+function ask(frame,match,timeout=2500){return new Promise((resolve,reject)=>{if(!out||waiting)return reject(Error('MIDI non disponibile'));const timer=setTimeout(()=>{waiting=null;reject(Error('Nessuna risposta'));},timeout);waiting={match,resolve,timer};try{out.send(frame);log('OUT '+hex(frame));}catch(e){clearTimeout(timer);waiting=null;reject(e);}});}
+function korgAsk(frame,fn,timeout){return ask(frame,a=>MK1.isKorg(a,ch)&&(a[6]===fn||(a.length===8&&a[6]>=0x23&&a[6]<=0x2f)),timeout).then(a=>{if(a[6]!==fn&&a[6]!==0x23)throw Error('Korg: '+(MK1.NAK[a[6]]||('codice '+a[6].toString(16))));return a;});}
+function labAsk(op,args,timeout=3000){return ask(MK1.lab(op,...args),a=>MK1.isLab(a,op),timeout);}
+function setUI(){const ok=!!out&&!busy;for(const id of ['eAll','uScan'])$(id).disabled=!ok||(id==='uScan'&&!device);
+ $('pRead').disabled=!ok||!lab;$('bPresets').disabled=$('bFull').disabled=!ok||!lab;
+ $('bRestoreP').disabled=!ok||!lab||!backup?.presets;$('bRestoreU').disabled=!ok||!device||!backup?.units?.length;
+ const s=sel&&rows[sel.m]?.[sel.s];$('uSend').disabled=!ok||!device||!sel||!unitFile||unitFile.info.module.id!==sel.m;$('uExport').disabled=$('uClear').disabled=!ok||!device||!s||s.empty!==false;
+ $('pClear').disabled=!ok||!lab||pSel===null||presets[pSel]?.status!=='ok';}
+async function connect(){
+ try{access=await navigator.requestMIDIAccess({sysex:true});}catch(e){$('cStatus').textContent='Accesso MIDI o SysEx negato: controlla le autorizzazioni della pagina.';return;}
+ const fill=(id,ports)=>{const s=$(id),old=s.value;s.textContent='';for(const p of ports.values()){const o=document.createElement('option');o.value=p.id;o.textContent=p.name;s.append(o);}
+  const all=[...ports.values()],want=all.find(p=>p.id===old)||all.find(p=>/nts.?1/i.test(p.name)&&!/mk ?ii|mk2/i.test(p.name)&&(id==='cIn'?/knob|digital|nts/i:/sound|digital|nts/i).test(p.name));if(want)s.value=want.id;};
+ fill('cIn',access.inputs);fill('cOut',access.outputs);access.onstatechange=()=>{fill('cIn',access.inputs);fill('cOut',access.outputs);};await pick();}
+async function pick(){
+ if(inp)inp.onmidimessage=null;inp=access?.inputs.get($('cIn').value)||null;out=access?.outputs.get($('cOut').value)||null;device=null;lab=null;setUI();
+ if(!inp||!out){$('cStatus').textContent='Scegli ingresso e uscita del NTS-1.';return;}
+ inp.onmidimessage=rx;busy=true;setUI();
+ try{const a=await ask([240,66,80,0,2,247],a=>!!MK1.identify(a,2));device=MK1.identify(a,2);ch=device.channel;$('cCh').value=ch;
+  let t='NTS-1 mkI · sistema '+device.version+' · canale '+(ch+1);
+  try{const r=await labAsk(0,[],1200);lab={proto:r[8],rev:r[9]};t+=' · firmware LAB r'+lab.rev;$('cStatus').className='status ok';}
+  catch{t+=' · firmware LAB r6 non rilevato: il Librarian dei preset resta spento';$('cStatus').className='status warn';}
+  $('cStatus').textContent=t;}
+ catch(e){$('cStatus').className='status bad';$('cStatus').textContent='NTS-1 mkI non identificato ('+e.message+'). Controlla porte e cavo.';}
+ finally{busy=false;setUI();}}
+$('cConnect').onclick=()=>connect();$('cIn').onchange=$('cOut').onchange=()=>pick();$('cCh').onchange=()=>{ch=Number($('cCh').value);};
+/* ---------- Editor MIDI ---------- */
+const TYPES={
+ osc:['SAW','TRI','SQR','VPM'],filter:['LP2','LP4','BP2','BP4','HP2','HP4','OFF'],eg:['ADSR','AHR','AR','AR LOOP','OPEN'],
+ mod:['OFF','CHORUS','ENSEMBLE','PHASER','FLANGER'],delay:['OFF','STEREO','MONO','PING PONG','HIGH PASS','TAPE'],reverb:['OFF','HALL','PLATE','SPACE','RISER','SUBMARINE'],
+ arp:['UP','DOWN','UP-DOWN','DOWN-UP','CONVERGE','DIVERGE','CONV-DIV','DIV-CONV','RANDOM','STOCHASTIC'],arpi:['OCT','MAJ','SUS','AUG','MIN','DIM']};
+const USER={osc:16,mod:16,delay:8,reverb:8};
+const SECTIONS=[
+ {name:'Oscillatore',type:['osc',53],knobs:[['SHAPE',54],['ALT',55],['LFO RATE',24],['LFO DEPTH',26]]},
+ {name:'Filtro',type:['filter',42],knobs:[['CUTOFF',43],['RESO',44],['SWEEP DEPTH',45],['SWEEP RATE',46]],o:1},
+ {name:'Inviluppo',type:['eg',14],knobs:[['ATTACK',16],['RELEASE',19],['TREMOLO DEPTH',20],['TREMOLO RATE',21]]},
+ {name:'Modulazione',type:['mod',88],knobs:[['TIME',28],['DEPTH',29]],o:1},
+ {name:'Delay',type:['delay',89],knobs:[['TIME',30],['DEPTH',31],['MIX',33]]},
+ {name:'Riverbero',type:['reverb',90],knobs:[['TIME',34],['DEPTH',35],['MIX',36]],o:1},
+ {name:'Arpeggiatore',type:['arp',117],extra:['arpi',118],knobs:[['LENGTH',119]]}];
+const state={};
+function names(kind){const base=TYPES[kind]||[];const n=USER[kind];if(!n)return base;const m={osc:4,mod:1,delay:2,reverb:3}[kind];const list=(rows[m]||[]).filter(r=>r.empty===false);
+ return base.concat(list.length?list.map(r=>'U'+(r.slot+1)+' '+r.name):[]);}
+function cc(n,v){if(!out)return;const f=[0xb0|ch,n,v&127];try{out.send(f);}catch{}}
+function typeValue(i,steps){return Math.min(127,Math.floor((i*128+64)/steps));}
+function buildEditor(){
+ const box=$('controls');box.textContent='';
+ for(const s of SECTIONS){const a=document.createElement('article');if(s.o)a.className='o';const h=document.createElement('h3');h.textContent=s.name;a.append(h);
+  for(const [kind,num] of [s.type,s.extra].filter(Boolean)){const sel=document.createElement('select');sel.dataset.cc=num;const list=names(kind);
+   list.forEach((t,i)=>{const o=document.createElement('option');o.value=i;o.textContent=t;sel.append(o);});sel.value=state[num]??0;
+   sel.onchange=()=>{state[num]=Number(sel.value);cc(num,typeValue(state[num],list.length));};a.append(sel);}
+  const bank=document.createElement('div');bank.className='bank';
+  for(const [label,num] of s.knobs){const k=document.createElement('div');k.className='knob';const d=document.createElement('div');d.className='dial';d.tabIndex=0;d.setAttribute('role','slider');d.setAttribute('aria-label',label);
+   const o=document.createElement('output');const l=document.createElement('small');l.textContent=label;
+   const show=()=>{const v=state[num]??64;d.style.setProperty('--r',(v/127*280)+'deg');o.textContent=v;d.setAttribute('aria-valuenow',v);};
+   const set=v=>{v=Math.max(0,Math.min(127,Math.round(v)));if(v===(state[num]??64))return;state[num]=v;show();cc(num,v);};
+   let y0=0,v0=0;d.onpointerdown=e=>{d.setPointerCapture(e.pointerId);y0=e.clientY;v0=state[num]??64;};
+   d.onpointermove=e=>{if(d.hasPointerCapture(e.pointerId))set(v0+(y0-e.clientY)*(e.shiftKey?0.25:1));};
+   d.onkeydown=e=>{if(e.key==='ArrowUp'||e.key==='ArrowRight'){set((state[num]??64)+1);e.preventDefault();}if(e.key==='ArrowDown'||e.key==='ArrowLeft'){set((state[num]??64)-1);e.preventDefault();}};
+   d.onwheel=e=>{e.preventDefault();set((state[num]??64)-Math.sign(e.deltaY));};
+   show();k.append(d,o,l);bank.append(k);}
+  a.append(bank);box.append(a);}
+}
+$('eAll').onclick=async()=>{for(const s of SECTIONS){for(const [kind,num] of [s.type,s.extra].filter(Boolean))cc(num,typeValue(state[num]??0,names(kind).length));for(const [,num] of s.knobs)cc(num,state[num]??64);await pause(5);}};
+/* ---------- Unità logue ---------- */
+const rows={};let sel=null,unitFile=null;
+function renderUnits(){const g=$('uGrid');g.textContent='';
+ for(const m of MK1.MODULES){const col=document.createElement('div');const h=document.createElement('h3');h.textContent=m.name;h.style.margin='6px 0';col.append(h);const list=document.createElement('div');list.className='slots';
+  for(let s=0;s<m.n;s++){const r=rows[m.id]?.[s];const b=document.createElement('button');b.className='slot'+(r?.empty?' empty':'')+(r?.error?' err':'')+(sel&&sel.m===m.id&&sel.s===s?' sel':'');
+   const n=document.createElement('b');n.textContent=String(s+1).padStart(2,'0');const t=document.createElement('span');t.textContent=r?(r.error?'Errore':r.empty?'Libero':r.name):'—';
+   b.append(n,t);b.onclick=()=>{sel={m:m.id,s};renderUnits();unitText();setUI();};list.append(b);}
+  col.append(list);g.append(col);}
+}
+function unitText(){const r=sel&&rows[sel.m]?.[sel.s],m=sel&&MK1.MODULES.find(x=>x.id===sel.m);let t=sel?m.name+' '+(sel.s+1)+': '+(r?(r.error||(r.empty?'libero':r.name)):'non letto'):'Scegli uno slot.';
+ if(unitFile)t+=' · file: '+unitFile.info.name+' ('+unitFile.info.module.name+', '+unitFile.payload.length+' byte)'+(sel&&unitFile.info.module.id!==sel.m?' · tipo diverso dallo slot':'');$('uInfo').textContent=t;}
+async function readSlot(m,s){const a=await korgAsk(MK1.korg(ch,0x19,m,s),0x49);return MK1.slotStatus(a,m,s);}
+async function scanUnits(){busy=true;setUI();let n=0;$('uProg').max=48;
+ try{for(const m of MK1.MODULES){rows[m.id]=[];for(let s=0;s<m.n;s++){let r;try{r={slot:s,...await readSlot(m.id,s)};}catch(e){r={slot:s,error:e.message};if(/Korg/.test(e.message))r={slot:s,empty:true,name:''};}rows[m.id][s]=r;$('uProg').value=++n;renderUnits();}}
+  $('uInfo').textContent='Inventario letto: 48 posizioni.';buildEditor();}
+ catch(e){$('uInfo').textContent='Lettura interrotta: '+e.message;}finally{busy=false;setUI();}}
+$('uScan').onclick=scanUnits;
+$('uFile').onchange=async()=>{unitFile=null;const f=$('uFile').files[0];if(f)try{unitFile=await MK1.readUnitFile(f.name,await f.arrayBuffer());}catch(e){$('uInfo').textContent='File non valido: '+e.message;setUI();return;}unitText();setUI();};
+async function dump(m,s){const a=await korgAsk(MK1.korg(ch,0x1a,m,s),0x4a,10000);return MK1.slotData(a);}
+async function upload(m,s,payload){const f=MK1.uploadFrame(ch,m,s,payload);await korgAsk(f,0x23,30000);const r=await readSlot(m,s);rows[m]=rows[m]||[];rows[m][s]={slot:s,...r};return r;}
+$('uSend').onclick=async()=>{const m=MK1.MODULES.find(x=>x.id===sel.m),r=rows[sel.m]?.[sel.s];
+ if(!confirm('Caricare '+unitFile.info.name+' in '+m.name+' '+(sel.s+1)+(r&&r.empty===false?' al posto di '+r.name:'')+'? I preset che usano questo slot risponderanno WAIT.'))return;
+ busy=true;setUI();$('uInfo').textContent='Invio in corso: non scollegare.';
+ try{const n=await upload(sel.m,sel.s,unitFile.payload);if(n.empty!==false||n.name!==unitFile.info.name)throw Error('lo slot ora contiene «'+(n.name||'niente')+'»');$('uInfo').textContent='Caricata: '+n.name+'.';}
+ catch(e){$('uInfo').textContent='Caricamento non confermato: '+e.message;}finally{busy=false;renderUnits();buildEditor();setUI();}};
+function save(name,blob){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),3000);}
+$('uExport').onclick=async()=>{busy=true;setUI();try{const d=await dump(sel.m,sel.s),info=MK1.unitInfo(d.payload);
+ save(info.name.replace(/[^\w.-]+/g,'_')+'.ntkdigunit',MK1.zip([['manifest.json',new TextEncoder().encode(MK1.manifest(info))],['payload.bin',d.payload]]));$('uInfo').textContent='Esportata: '+info.name+' ('+d.size+' byte, CRC verificato).';}
+ catch(e){$('uInfo').textContent='Esportazione non riuscita: '+e.message;}finally{busy=false;setUI();}};
+$('uClear').onclick=async()=>{const m=MK1.MODULES.find(x=>x.id===sel.m);if(!confirm('Svuotare '+m.name+' '+(sel.s+1)+'?'))return;busy=true;setUI();
+ try{await korgAsk(MK1.korg(ch,0x1b,sel.m,sel.s),0x23,10000);rows[sel.m][sel.s]={slot:sel.s,...await readSlot(sel.m,sel.s)};$('uInfo').textContent='Slot svuotato.';}catch(e){$('uInfo').textContent='Operazione non confermata: '+e.message;}finally{busy=false;renderUnits();buildEditor();setUI();}};
+/* ---------- Preset ---------- */
+const presets=new Array(32).fill(null);let pSel=null;
+function oscName(i){const b=TYPES.osc;return i<b.length?b[i]:'OSC utente '+(i-b.length+1);}
+function renderPresets(){const g=$('pGrid');g.textContent='';presets.forEach((p,i)=>{const b=document.createElement('button');b.className='slot'+(p?.status==='empty'?' empty':'')+(p?.error?' err':'')+(pSel===i?' sel':'');
+ const n=document.createElement('b');n.textContent='P'+String(i+1).padStart(2,'0');const t=document.createElement('span');const x=document.createElement('i');
+ if(!p)t.textContent='—';else if(p.error)t.textContent=p.error;else if(p.status==='empty')t.textContent='vuoto';else{const r=MK1.recordInfo(p.record);t.textContent=oscName(r.osc);x.textContent=TYPES.filter[r.filter]||'';}
+ b.append(n,t,x);b.onclick=()=>{pSel=i;renderPresets();setUI();};g.append(b);});}
+const why=a=>a.length>=14?String.fromCharCode(...a.slice(9,13)):'';
+async function readPreset(s){const a=await labAsk(1,[s]);const st=a[7];
+ if(st===0)return {status:'ok',record:MK1.record(a)};if(st===1)return {status:'empty'};if(st===2)throw Error('occupato '+why(a));throw Error(MK1.STATUS[st]||'stato '+st);}
+async function readPresets(prog){for(let s=0;s<32;s++){try{presets[s]=await readPreset(s);}catch(e){presets[s]={error:e.message};}if(prog)prog.value=s+1;renderPresets();}}
+$('pRead').onclick=async()=>{busy=true;setUI();try{await readPresets();const ok=presets.filter(p=>p?.status==='ok').length,err=presets.filter(p=>p?.error).length;$('pInfo').textContent=ok+' preset salvati, '+presets.filter(p=>p?.status==='empty').length+' slot vuoti'+(err?', '+err+' errori':'')+'.';}finally{busy=false;setUI();}};
+async function labWrite(op,args){const a=await labAsk(op,args,8000);const st=a[7];if(st!==0)throw Error(st===2?'synth occupato ('+why(a)+'): ferma note e arpeggio, chiudi il menu':MK1.STATUS[st]||'stato '+st);}
+$('pClear').onclick=async()=>{if(!confirm('Svuotare P'+String(pSel+1).padStart(2,'0')+'?'))return;busy=true;setUI();try{await labWrite(3,[pSel]);presets[pSel]=await readPreset(pSel);$('pInfo').textContent='Preset svuotato.';}catch(e){$('pInfo').textContent='Non svuotato: '+e.message;}finally{busy=false;renderPresets();setUI();}};
+/* ---------- Backup ---------- */
+let backup=null;const b64=a=>{let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.slice(i,i+8192));return btoa(s);};const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function makeBackup(full){busy=true;setUI();const p=$('bProg');p.max=32+(full?48:0);p.value=0;
+ try{await readPresets(p);renderPresets();const data={format:'NTS1-mkI-LAB-backup',version:1,created:new Date().toISOString(),system:device?.version,lab:lab?.rev,presets:presets.map((x,i)=>({slot:i,status:x?.status||'error',record:x?.record?b64(x.record):undefined,error:x?.error})),units:[]};
+  if(full){let n=32;for(const m of MK1.MODULES){for(let s=0;s<m.n;s++){let u={module:m.id,slot:s};try{const r=await readSlot(m.id,s);if(r.empty)u.empty=true;else{const d=await dump(m.id,s);const info=MK1.unitInfo(d.payload);Object.assign(u,{name:info.name,size:d.size,crc:d.crc,payload:b64(d.payload)});}}catch(e){u.error=e.message;}data.units.push(u);p.value=++n;}}}
+  const bad=data.presets.filter(x=>x.status==='error').length+data.units.filter(x=>x.error).length;
+  save('NTS1-mkI-'+(full?'backup':'preset')+'-'+data.created.slice(0,10)+'.json',new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));
+  $('bInfo').textContent=bad?'Backup salvato con '+bad+' posizioni non lette: non considerarlo completo.':'Backup salvato e verificato (CRC di ogni preset'+(full?' e unità':'')+').';}
+ catch(e){$('bInfo').textContent='Backup interrotto: '+e.message;}finally{busy=false;setUI();}}
+$('bFull').onclick=()=>makeBackup(true);$('bPresets').onclick=()=>makeBackup(false);
+$('bFile').onchange=async()=>{backup=null;const f=$('bFile').files[0];if(!f){setUI();return;}
+ try{const d=JSON.parse(await f.text());if(d.format!=='NTS1-mkI-LAB-backup'||!Array.isArray(d.presets)||d.presets.length!==32)throw Error('formato sconosciuto');
+  for(const p of d.presets){if(p.status==='ok'){const r=unb64(p.record);if(r.length!==112||MK1.crc32(r.slice(0,108))!==MK1.u32(r,108)||r[4]!==p.slot)throw Error('preset P'+(p.slot+1)+' danneggiato');p.bytes=r;}}
+  for(const u of d.units||[])if(u.payload){u.bytes=unb64(u.payload);if(MK1.crc32(u.bytes)!==u.crc)throw Error('unità '+u.name+' danneggiata');MK1.unitInfo(u.bytes);}
+  backup=d;$('bInfo').textContent='Backup del '+d.created.slice(0,10)+': '+d.presets.filter(p=>p.status==='ok').length+' preset, '+(d.units||[]).filter(u=>u.payload).length+' unità.';}
+ catch(e){$('bInfo').textContent='File non valido: '+e.message;}setUI();};
+$('bRestoreP').onclick=async()=>{const clear=$('bEmpty').checked;if(!confirm('Scrivere i preset del backup nel synth'+(clear?' e svuotare gli slot vuoti nel backup':'')+'? Gli slot coinvolti vengono sovrascritti.'))return;
+ busy=true;setUI();const p=$('bProg');p.max=32;p.value=0;let done=0,fail=[];
+ try{for(const x of backup.presets){try{if(x.status==='ok'){await labWrite(2,[x.slot,...MK1.pack(x.bytes)]);const back=await readPreset(x.slot);if(back.status!=='ok'||b64(back.record)!==x.record)throw Error('rilettura diversa');done++;}else if(x.status==='empty'&&clear){await labWrite(3,[x.slot]);done++;}}catch(e){fail.push('P'+(x.slot+1)+': '+e.message);if(/occupato/.test(e.message))break;}p.value=x.slot+1;}
+  await readPresets();$('bInfo').textContent=fail.length?'Ripristino incompleto: '+fail.join('; '):'Ripristino verificato: '+done+' slot scritti e riletti.';}
+ finally{busy=false;renderPresets();setUI();}};
+$('bRestoreU').onclick=async()=>{const list=backup.units.filter(u=>u.bytes);if(!confirm('Caricare '+list.length+' unità del backup nelle loro posizioni? Le unità attuali in quelle posizioni vengono sostituite.'))return;
+ busy=true;setUI();const p=$('bProg');p.max=list.length;p.value=0;let fail=[];
+ try{for(const u of list){try{const n=await upload(u.module,u.slot,u.bytes);if(n.name!==u.name)throw Error('nome diverso');}catch(e){fail.push(u.name+': '+e.message);}p.value++;}
+  $('bInfo').textContent=fail.length?'Unità non confermate: '+fail.join('; '):'Unità ripristinate: '+list.length+'.';}finally{busy=false;renderUnits();buildEditor();setUI();}};
+buildEditor();renderUnits();renderPresets();setUI();
+})();
+</script>
+</body></html>

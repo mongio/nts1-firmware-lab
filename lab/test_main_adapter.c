@@ -27,5 +27,9 @@ int main(void){
  assert(mk1_load(&o,0)==PS_OK&&s.set_count==PS_PARAMS-2);
  for(unsigned i=0;i<PS_PARAMS;i++)assert(get(&s,ps_params[i].id*256+ps_params[i].sub)==(ps_params[i].id==40?0:i));
  o.base=0x1000;assert(mk1_save(&o,1)==PS_RANGE);
+ /* r6: an active custom edit reported absent (0xffff) at save time must not make the preset unloadable. */
+ {ps_patch q;for(unsigned i=0;i<PS_PARAMS;i++)set(&s,ps_params[i].id*256+ps_params[i].sub,i);
+  set(&s,5*256+3,0xffff);assert(mk1_snapshot(&o.port,&q)==PS_OK);assert(!((q.present>>15)&1));
+  set(&s,5*256+3,7);assert(mk1_recall(&o.port,&q)==PS_OK);assert(get(&s,5*256+3)==7);}
  printf("PASS main adapter: range/idle/foreign-data lock, transactional save/recall, unit mismatch before changes, relock\n");
 }

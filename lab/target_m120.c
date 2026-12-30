@@ -5,6 +5,7 @@
  */
 #include "main_adapter.h"
 #include "menu.h"
+#include "sysex.h"
 #include <stddef.h>
 #include <stdint.h>
 #define PTR8(a) (*(volatile uint8_t*)(uintptr_t)(a))
@@ -14,7 +15,13 @@
 #define STACK_RESERVE 32u
 #define MAGIC 0x4d4b3150u
 #define BANK_BASE 0x30000u /* candidate 4 KiB QSPI sectors 0x30/31; never other sectors */
-typedef struct{uint32_t magic;mk1_menu menu;} state;
+typedef struct{uint32_t magic;mk1_menu menu;sx_state sx;} state;
+/* r6: MK1 SysEx buffers in the unused top of external SDRAM (Korg objects end
+ * near 0xC078D0E0). Touched only while an MK1 request or reply is in flight. */
+#define SX_RX ((uint8_t*)(uintptr_t)0xc07f0000u)
+#define SX_TX ((uint8_t*)(uintptr_t)0xc07f0100u)
+#define SX_TMP ((uint8_t*)(uintptr_t)0xc07f0200u)
+#define SX_PATCH ((ps_patch*)(uintptr_t)0xc07f0280u)
 _Static_assert(sizeof(state)<=STACK_RESERVE,"state exceeds reserved space");
 #define S ((state*)(uintptr_t)STATE_BASE)
 static int phys_read(void*unused,uint32_t a,void*out,size_t n){
@@ -90,7 +97,7 @@ static uint32_t micros_now(void){uintptr_t timer=PTR32(0x20010534u);return PTR32
  * reserved; task state initialized before task starts. */
 void* preset_panel_create(void*base,uint32_t len,uint32_t pri,void*entry,void*arg){
  if((uintptr_t)base!=STATE_BASE||len!=0x548u||PTR8(0x2000842au)||PTR8(0x42410238u))return FN(0x080207a4,void*(*)(void*,uint32_t,uint32_t,void*,void*))(base,len,pri,entry,arg);
- S->magic=0;menu_init(&S->menu);S->magic=MAGIC;
+ S->magic=0;menu_init(&S->menu);sx_init(&S->sx);S->magic=MAGIC;
  return FN(0x080207a4,void*(*)(void*,uint32_t,uint32_t,void*,void*))( (uint8_t*)base+STACK_RESERVE,len-STACK_RESERVE,pri,entry,arg);
 }
 void preset_panel_dispatch(const uint8_t*msg){
@@ -110,18 +117,74 @@ void preset_panel_dispatch(const uint8_t*msg){
  if(cmd==2||cmd==0)menu_other(&S->menu);
  stock(msg);
 }
+/* Stock page redraw (OSC, FILTER, EG, MOD, DELAY, REVERB, ARP, edits): the same
+ * routine the panel uses when a section button is pressed. It reads the live
+ * state, so after LOAD the display matches what is playing. */
+static void redraw_page(void){
+ unsigned pg=FN(0x0802f19c,uint32_t(*)(void))();
+ if(pg>=1&&pg<=17)FN(0x0802ed80,void(*)(uint32_t))(pg);
+}
+/* USB MIDI input, cable 0. Stock parser first, always; MK1 frames are only
+ * copied when the stock parser accepted the byte. */
+uint32_t preset_usb_byte(uint32_t port,uint32_t byte){
+ uint32_t r=FN(0x0802b718,uint32_t(*)(uint32_t,uint32_t))(port,byte);
+ if(r&&port==0&&S->magic==MAGIC&&!PTR8(0x2000842au)&&!PTR8(0x42410238u))sx_feed(&S->sx,SX_RX,(uint8_t)byte);
+ return r;
+}
+static int usb_send(const uint8_t*p,unsigned n){
+ if(!FN(0x0802caa0,uint32_t(*)(void))())return -1;           /* USB not configured */
+ unsigned room=FN(0x0802caac,uint32_t(*)(void))();           /* 3/4 of free packets */
+ unsigned need=(n+2)/3+2;
+ if(room*4u<need*3u)return 1;
+ uint32_t old;__asm volatile("mrs %0,basepri":"=r"(old));
+ __asm volatile("msr basepri,%0"::"r"(0x20u):"memory");
+ for(unsigned i=0;i<n;i++)FN(0x0802c748,uint32_t(*)(uint32_t,uint32_t))(0,p[i]);
+ __asm volatile("msr basepri,%0"::"r"(old):"memory");
+ return 0;
+}
+static int sx_read(void*c,unsigned slot,uint8_t*out){return mk1_read_raw((mk1_storage*)c,slot,out);}
+static int sx_write(void*c,unsigned slot,const uint8_t*rec){
+ int rc=ps_record_check(rec,slot,SX_PATCH);if(rc==PS_EMPTY)return PS_RANGE;if(rc!=PS_OK)return rc;
+ return mk1_put((mk1_storage*)c,slot,SX_PATCH);
+}
+static int sx_clear(void*c,unsigned slot){return mk1_put((mk1_storage*)c,slot,NULL);}
+static const char* sx_blocked(void*c){(void)c;return blocked();}
+static void sysex_service(uint32_t sp){
+ sx_state*x=&S->sx;
+ if(x->ready==SX_READY){
+  unsigned n;
+  if(!(sp>STATE_BASE+STACK_RESERVE+680u&&sp<STATE_BASE+0x548u))n=0;
+  else if(S->menu.mode!=MENU_OFF){
+   /* Panel menu open: answer BUSY "MENU" without touching flash. */
+   uint8_t*o=SX_TX;unsigned k=0;o[k++]=0xf0;o[k++]=0x7d;o[k++]=0x4d;o[k++]=0x4b;o[k++]=0x31;o[k++]=0x41;o[k++]=SX_RX[5]&0x7f;o[k++]=SX_BUSY;
+   o[k++]=(x->len>6?SX_RX[6]:0x7f)&0x7f;o[k++]='M';o[k++]='E';o[k++]='N';o[k++]='U';o[k++]=0xf7;n=k;
+  }else{
+   mk1_storage st=make_storage();sx_ops ops={&st,sx_read,sx_write,sx_clear,sx_blocked};
+   n=sx_reply(SX_RX,x->len,SX_TX,SX_TMP,&ops);
+  }
+  if(!n){x->ready=SX_IDLE;return;}
+  x->out_len=(uint8_t)n;x->tries=0;x->ready=SX_SEND;
+ }
+ if(x->ready==SX_SEND){
+  int rc=usb_send(SX_TX,x->out_len);
+  if(rc==1&&++x->tries<50)return;                            /* about 1 s of panel polls */
+  x->ready=SX_IDLE;
+ }
+}
 int preset_panel_poll(void){
  int result=FN(0x080328d8,int(*)(void))();
- if(PTR8(0x2000842au)||PTR8(0x42410238u)||FN(0x080273d0,uint32_t(*)(void))()!=3||S->magic!=MAGIC||!S->menu.job)return result;
+ if(PTR8(0x2000842au)||PTR8(0x42410238u)||FN(0x080273d0,uint32_t(*)(void))()!=3||S->magic!=MAGIC)return result;
  uint32_t sp;__asm volatile("mov %0,sp":"=r"(sp));
- if(result){menu_done(&S->menu);return result;}
+ /* Nonzero means the stock panel loop is ending (shutdown/mode change). */
+ if(result){if(S->menu.job)menu_done(&S->menu);S->sx.ready=SX_IDLE;return result;}
+ if(!S->menu.job){if(S->sx.ready!=SX_IDLE)sysex_service(sp);return result;}
  const char* reason=(sp>STATE_BASE+STACK_RESERVE+680u&&sp<STATE_BASE+0x548u)?blocked():"STAK";
  if(reason){menu_done(&S->menu);popup(reason,2200);return result;}
  unsigned job=S->menu.job,slot=S->menu.job_slot;
  mk1_storage st=make_storage();
  int rc=job==MENU_SAVE?mk1_save(&st,slot):mk1_load(&st,slot);
  menu_done(&S->menu);
- if(rc==PS_OK)popup(job==MENU_SAVE?"SAVE":"LOAD",1000);
+ if(rc==PS_OK){if(job==MENU_LOAD)redraw_page();popup(job==MENU_SAVE?"SAVE":"LOAD",1000);}
  else if(rc<=PS_PARAM_BASE){
   unsigned n=(unsigned)(PS_PARAM_BASE-rc);
   char t[5]={'P','-',(char)('0'+n/10),(char)('0'+n%10),0};popup(t,3000);

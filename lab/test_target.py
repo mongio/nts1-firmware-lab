@@ -9,8 +9,8 @@ import struct
 from build_candidate import build
 rom,sym=build('../main-120.vsb','target.elf')
 u=Uc(UC_ARCH_ARM,UC_MODE_THUMB|UC_MODE_MCLASS)
-u.mem_map(0x08000000,0x80000);u.mem_write(0x08000000,rom[256:]);u.mem_map(0x20000000,0x20000);u.mem_map(0xc0680000,0x100000);u.mem_map(0x42410000,0x1000);u.mem_map(0x40000000,0x1000)
-stop=0x08001000;reject_osc=False
+u.mem_map(0x08000000,0x80000);u.mem_write(0x08000000,rom[256:]);u.mem_map(0x20000000,0x20000);u.mem_map(0xc0680000,0x100000);u.mem_map(0x42410000,0x1000);u.mem_map(0xc07f0000,0x1000);u.mem_map(0x40000000,0x1000)
+stop=0x08001000;reject_osc=False;usb_seen=[];usb_out=[];usb_accept=1;usb_room=190
 flash=bytearray(b'\xff'*0x400000);events=[];display=[];timers=[];locked=True;minsp=0x20020000
 u.mem_write(0x2000ae88,struct.pack('<I',0x40));u.mem_write(0x2000b4b3,b'\x01');u.mem_write(0x20010534,struct.pack('<I',0x40000000))
 DSP={0x803911c,0x80392ec,0x8039350,0x80395c0,0x80396e0,0x80393b4,0x8039c8c,0x8039dfc,0x8039eb8,0x8039f7c,0x803a09c,0x8039860,0x8039998,0x80399e8,0x8039a64,0x8039b84,0x803a6c0,0x803a8e4,0x803a928,0x803a980,0x803abc4,0x803ac08,0x803ac4c,0x803ad68,0x803afac,0x803aff0,0x803b034,0x8030a94,0x80308a0,0x8030904,0x8030e04,0x802f60c,0x802f660,0x802f680,0x802f6ac}
@@ -19,7 +19,7 @@ def ret(v=0):
 def hook(u,a,size,_):
  global locked,minsp
  minsp=min(minsp,u.reg_read(UC_ARM_REG_SP))
- if a not in DSP|{0x80207a4,0x80273d0,0x8033e08,0x802e920,0x80328d8,0x8020e28,0x8020e6c,0x8026590,0x80265b4,0x80265f0,0x8026698,0x8020932,0x802cc18,0x8033bfc,0x8033b30}:return
+ if a not in DSP|{0x80207a4,0x80273d0,0x8033e08,0x802e920,0x80328d8,0x8020e28,0x8020e6c,0x8026590,0x80265b4,0x80265f0,0x8026698,0x8020932,0x802cc18,0x8033bfc,0x8033b30,0x802b718,0x802caa0,0x802caac,0x802c748}:return
  r0,r1,r2,r3=[u.reg_read(r) for r in (UC_ARM_REG_R0,UC_ARM_REG_R1,UC_ARM_REG_R2,UC_ARM_REG_R3)]
  if a==0x80207a4:
   assert (r0,r1,r2,r3) in ((0x2000cef8,0x528,255,0x8032dc9),(0x2000ced8,0x548,255,0x8032dc9));events.append(('create',r0,r1));ret(0x2000d3e8);return
@@ -30,6 +30,11 @@ def hook(u,a,size,_):
   timers.append(r3)
   return  # run native display routine
  if a==0x802cc18:raise AssertionError('Unexpected MIDI feedback dispatch from recall')
+ if a==0x802b718:usb_seen.append(r1&255);ret(usb_accept);return
+ if a==0x802caa0:ret(1);return
+ if a==0x802caac:ret(usb_room);return
+ if a==0x802c748:
+  assert r0==0 and u.reg_read(UC_ARM_REG_SP)>0;bp=u.reg_read(UC_ARM_REG_BASEPRI);assert bp==0x20,hex(bp);usb_out.append(r1&255);ret(1);return
  if a in DSP:
   if a==0x803911c and reject_osc:ret(65535);return
   ret(r0);return
@@ -123,3 +128,53 @@ assert display[-1]=='P-00' and bytes(flash)==before;expire(3000);control()
 reject_osc=False
 click(0,11000);click(0,11200);click(2,11400);assert display[-1]=='EXIT';expire(500);control()
 print('PASS: confirm on release, native display timer and subsequent panel routing, rejection code and cancel')
+
+# ---- r6 ----
+# LOAD redraws the page that is open, from live state (here OSC with a known name).
+u.mem_write(0x2000b974,bytes([1,0,0]));u.mem_write(0x20001100,b'SAW\0')
+u.mem_write(0x2000d778,bytes([0,0,3,0])+struct.pack('<I',0x20001100))
+before=len(display);click(0,12000);click(0,12200);click(0,12400);minsp=0x20020000;call('preset_panel_poll',stack=0x2000d23c);print('load+redraw min stack',hex(minsp));assert minsp>=0x2000cfbc
+seq=display[before:];print('r6 load display',seq)
+assert seq[-1]=='LOAD' and any('SAW' in d for d in seq[:-1]),seq
+expire(1000);control()
+u.mem_write(0x2000b974,bytes([0,0,0]))
+def usb(frame):
+ for b in frame:call('preset_usb_byte',0,b)
+def reply():
+ usb_out.clear();call('preset_panel_poll');return bytes(usb_out)
+HDR=bytes([0xf0,0x7d,0x4d,0x4b,0x31])
+def pack(b):
+ o=bytearray()
+ for i in range(0,len(b),7):
+  q=b[i:i+7];o.append(sum(((x>>7)&1)<<k for k,x in enumerate(q)));o+=bytes(x&127 for x in q)
+ return bytes(o)
+def unpack(b):
+ o=bytearray();i=0
+ while i<len(b):
+  m=b[i];i+=1;q=b[i:i+7];i+=len(q);o+=bytes(x|(((m>>k)&1)<<7) for k,x in enumerate(q))
+ return bytes(o)
+# Every byte reaches the stock parser; Korg frames are not taken.
+usb_seen.clear();korg=bytes([0xf0,0x42,0x30,0,1,0x57,0x19,4,0,0xf7]);usb(korg);assert bytes(usb_seen)==korg and reply()==b''
+r=None;usb(HDR+bytes([1,0,0xf7]));r=reply();assert r==HDR+bytes([0x41,0,0,1,6,32,112,0xf7]),r.hex()
+# Backup slot 32 (saved earlier with a custom oscillator), clear, restore, compare.
+usb(HDR+bytes([1,1,31,0xf7]));r=reply();assert r[:9]==HDR+bytes([0x41,1,0,31]) and len(r)==138,r[:12].hex()
+rec=unpack(r[9:-1]);assert rec[:6]==b'NPS1\x1f\x01'
+writes=len([e for e in events if e[0] in('write','erase')])
+usb(HDR+bytes([1,3,31,0xf7]));r=reply();assert r==HDR+bytes([0x41,3,0,31,0xf7]),r.hex()
+usb(HDR+bytes([1,1,31,0xf7]));r=reply();assert r==HDR+bytes([0x41,1,1,31,0xf7])
+usb(HDR+bytes([1,2,31])+pack(rec)+b'\xf7');minsp=0x20020000;usb_out.clear();call('preset_panel_poll',stack=0x2000d23c);r=bytes(usb_out);print('restore min stack',hex(minsp));assert minsp>=0x2000cf40;assert r==HDR+bytes([0x41,2,0,31,0xf7]),r.hex()
+usb(HDR+bytes([1,1,31,0xf7]));r=reply();assert unpack(r[9:-1])==rec
+assert all(0x30000<=e[1]<0x32000 for e in events if e[0] in('write','erase')) and locked
+# Writes wait while a note is held; reads still work. Menu open answers MENU.
+u.mem_write(0x2000bd13,b'\x01');before=len(events)
+usb(HDR+bytes([1,3,31,0xf7]));r=reply();assert r[:8]==HDR+bytes([0x41,3,2]) and r[9:13]==b'NOTE' and not any(e[0] in('write','erase') for e in events[before:])
+u.mem_write(0x2000bd13,b'\0')
+click(1,13000);click(1,13200)
+usb(HDR+bytes([1,1,0,0xf7]));r=reply();assert r[9:13]==b'MENU',r.hex()
+click(2,13400);expire(500)
+# USB busy: reply waits for room, request is not executed twice.
+usb_room=2;usb(HDR+bytes([1,3,31,0xf7]));assert reply()==b'';nb=len([e for e in events if e[0]=='erase'])
+usb_room=190;assert reply()==HDR+bytes([0x41,3,0,31,0xf7]);assert len([e for e in events if e[0]=='erase'])==nb
+# A byte refused by the stock parser is not taken either.
+usb_accept=0;usb(HDR+bytes([1,0,0xf7]));usb_accept=1;assert reply()==b''
+print('PASS r6: LOAD redraws the open page; MK1 SysEx info/backup/clear/restore through the real hooks, busy/menu gates, USB room wait')

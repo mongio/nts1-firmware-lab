@@ -48,37 +48,72 @@ static int decode(const uint8_t*r,unsigned slot,ps_patch*p){
  return PS_OK;
 }
 /* Bank header: magic, sequence, CRC over first 8 bytes, reserved 0xffff,
- * final commit halfword 0xA55A. Never erase selected bank. */
+ * final commit halfword 0xA55A. Never erase selected bank.
+ * r6: a bank left by an interrupted save of ours (commit halfword still erased,
+ * header/records only ever a prefix of our own format) is PS_TORN, not foreign.
+ * Anything else that is not erased stays PS_CORRUPT and locks the store. */
+static size_t used_len(const uint8_t*p,size_t n){while(n&&p[n-1]==255)n--;return n;}
+static int prefix_of(const uint8_t*p,size_t n,const uint8_t*magic,size_t m){size_t k=n<m?n:m;return !memcmp(p,magic,k);}
+static int torn_record(const uint8_t*r,unsigned slot){
+ size_t n=used_len(r,PS_REC_BYTES);if(!n)return 1;
+ if(decode(r,slot,NULL)==PS_OK)return 1;
+ const uint8_t magic[6]={'N','P','S','1',(uint8_t)slot,1};
+ return prefix_of(r,n,magic,sizeof magic);
+}
 static int head(const ps_flash*f,unsigned bank,uint32_t*seq){
- uint8_t h[PS_HEADER_BYTES];if(f->read(f->ctx,bank*PS_BANK_BYTES,h,sizeof h))return PS_IO;
- if(erased(h,sizeof h)){
-  uint8_t page[64];
-  for(uint32_t off=PS_HEADER_BYTES;off<PS_BANK_BYTES;){
-   size_t n=PS_BANK_BYTES-off;if(n>sizeof page)n=sizeof page;
-   if(f->read(f->ctx,bank*PS_BANK_BYTES+off,page,n))return PS_IO;
-   if(!erased(page,n))return PS_CORRUPT;
-   off+=(uint32_t)n;
-  }
-  return PS_EMPTY;
+ /* One buffer for header, records and tail: this runs deep in the panel stack. */
+ uint8_t r[PS_REC_BYTES];const uint8_t*h=r;
+ if(f->read(f->ctx,bank*PS_BANK_BYTES,r,PS_HEADER_BYTES))return PS_IO;
+ if(!memcmp(h,"NPB1",4)&&u32(h+8)==ps_crc(h,8)&&u16(h+12)==0xffff&&u16(h+14)==0xa55a){*seq=u32(h+4);return PS_OK;}
+ int empty=erased(h,PS_HEADER_BYTES);
+ if(!empty){
+  /* Uncommitted header: reserved halfword erased, commit halfword erased or only
+     partly programmed (bits still 1 where 0xA55A has 0), the rest a prefix of
+     our header (magic first). */
+  if((u16(h+14)&0xa55au)!=0xa55au||u16(h+12)!=0xffff)return PS_CORRUPT;
+  if(!prefix_of(h,used_len(h,12),(const uint8_t*)"NPB1",4))return PS_CORRUPT;
  }
- if(memcmp(h,"NPB1",4)||u32(h+8)!=ps_crc(h,8)||u16(h+12)!=0xffff||u16(h+14)!=0xa55a)return PS_CORRUPT;
- *seq=u32(h+4);return PS_OK;
+ for(unsigned i=0;i<PS_SLOTS;i++){
+  if(f->read(f->ctx,bank*PS_BANK_BYTES+PS_HEADER_BYTES+i*PS_REC_BYTES,r,sizeof r))return PS_IO;
+  if(!erased(r,sizeof r)){empty=0;if(!torn_record(r,i))return PS_CORRUPT;}
+ }
+ for(uint32_t off=PS_HEADER_BYTES+PS_SLOTS*PS_REC_BYTES;off<PS_BANK_BYTES;){
+  size_t n=PS_BANK_BYTES-off;if(n>sizeof r)n=sizeof r;
+  if(f->read(f->ctx,bank*PS_BANK_BYTES+off,r,n))return PS_IO;
+  if(!erased(r,n))return PS_CORRUPT;
+  off+=(uint32_t)n;
+ }
+ return empty?PS_EMPTY:PS_TORN;
 }
 static int current(const ps_flash*f,unsigned*bank,uint32_t*seq){
  uint32_t a=0,b=0;int x=head(f,0,&a),y=head(f,1,&b);if(x==PS_IO||y==PS_IO)return PS_IO;
- if(x!=PS_OK&&y!=PS_OK){if(x==PS_EMPTY&&y==PS_EMPTY)return PS_EMPTY;
- /* During first write a torn header cannot constitute a valid bank.
-  * Fail closed on ambiguous media rather than destroy possible contents. */
- return PS_CORRUPT;}
+ if(x!=PS_OK&&y!=PS_OK){
+  /* No committed bank. Our own interrupted first save is recoverable;
+   * foreign or unknown data still fails closed (LoCK). */
+  if((x==PS_EMPTY||x==PS_TORN)&&(y==PS_EMPTY||y==PS_TORN)){*bank=(x==PS_TORN&&y!=PS_TORN)?1u:0u;*seq=0;return PS_EMPTY;}
+  return PS_CORRUPT;
+ }
  if(y==PS_OK&&(x!=PS_OK||((b-a)!=0u&&(b-a)<UINT32_C(0x80000000)))){*bank=1;*seq=b;}
  else {*bank=0;*seq=a;}
  return PS_OK;
 }
 int ps_read(const ps_flash*f,unsigned slot,ps_patch*p){
  if(!f||!f->read||!p||slot>=PS_SLOTS)return PS_RANGE;
- unsigned bank;uint32_t seq;int rc=current(f,&bank,&seq);if(rc!=PS_OK)return rc;
- uint8_t r[PS_REC_BYTES];if(f->read(f->ctx,bank*PS_BANK_BYTES+PS_HEADER_BYTES+slot*PS_REC_BYTES,r,sizeof r))return PS_IO;
+ uint8_t r[PS_REC_BYTES];int rc=ps_read_raw(f,slot,r);if(rc!=PS_OK)return rc;
  return decode(r,slot,p);
+}
+int ps_read_raw(const ps_flash*f,unsigned slot,uint8_t out[PS_REC_BYTES]){
+ if(!f||!f->read||!out||slot>=PS_SLOTS)return PS_RANGE;
+ unsigned bank;uint32_t seq;int rc=current(f,&bank,&seq);if(rc!=PS_OK)return rc;
+ if(f->read(f->ctx,bank*PS_BANK_BYTES+PS_HEADER_BYTES+slot*PS_REC_BYTES,out,PS_REC_BYTES))return PS_IO;
+ rc=decode(out,slot,NULL);return rc;
+}
+int ps_record_check(const uint8_t r[PS_REC_BYTES],unsigned slot,ps_patch*p){
+ if(!r||slot>=PS_SLOTS)return PS_RANGE;
+ if(erased(r,PS_REC_BYTES))return PS_EMPTY;
+ if(!p)return decode(r,slot,NULL);
+ int rc=decode(r,slot,p);if(rc!=PS_OK)return rc;
+ return ps_check(p)==PS_OK?PS_OK:PS_CORRUPT;
 }
 static int write_checked(const ps_flash*f,uint32_t addr,const uint8_t*p,size_t n){
  if(f->program_range){if(f->program_range(f->ctx,addr,p,n))return PS_IO;}
@@ -86,14 +121,14 @@ static int write_checked(const ps_flash*f,uint32_t addr,const uint8_t*p,size_t n
  uint8_t r[16];for(size_t off=0;off<n;){size_t len=n-off;if(len>sizeof r)len=sizeof r;if(f->read(f->ctx,addr+(uint32_t)off,r,len)||memcmp(p+off,r,len))return PS_IO;off+=len;}
  return PS_OK;
 }
-int ps_save(const ps_flash*f,unsigned slot,const ps_patch*p){
- if(!f||!f->read||!f->erase||!f->program||slot>=PS_SLOTS||ps_check(p)!=PS_OK)return PS_RANGE;
- unsigned bank=0;uint32_t seq=0;int rc=current(f,&bank,&seq);if(rc!=PS_OK&&rc!=PS_EMPTY)return rc;
+/* Copy-on-write of the whole bank. p==NULL clears the slot. Split in two so the
+ * bank scan (current/head) and the copy buffers are never on the stack together. */
+__attribute__((noinline)) static int copy_bank(const ps_flash*f,unsigned slot,const ps_patch*p,int rc,unsigned bank,uint32_t seq){
  unsigned dst=1u-bank;uint32_t base=dst*PS_BANK_BYTES;
  if(f->erase(f->ctx,base))return PS_IO;
  uint8_t r[PS_REC_BYTES];
  for(unsigned i=0;i<PS_SLOTS;i++){
-  if(i==slot)encode(r,i,p);
+  if(i==slot){if(!p)continue;encode(r,i,p);}
   else if(rc==PS_EMPTY)continue;
   else {
    if(f->read(f->ctx,bank*PS_BANK_BYTES+PS_HEADER_BYTES+i*PS_REC_BYTES,r,sizeof r))return PS_IO;
@@ -101,9 +136,17 @@ int ps_save(const ps_flash*f,unsigned slot,const ps_patch*p){
   }
   if(write_checked(f,base+PS_HEADER_BYTES+i*PS_REC_BYTES,r,sizeof r)!=PS_OK)return PS_IO;
  }
- uint8_t h[PS_HEADER_BYTES];memset(h,255,sizeof h);memcpy(h,"NPB1",4);p32(h+4,seq+1);p32(h+8,ps_crc(h,8));
- if(write_checked(f,base,h,14)!=PS_OK)return PS_IO;
+ memset(r,255,PS_HEADER_BYTES);memcpy(r,"NPB1",4);p32(r+4,seq+1);p32(r+8,ps_crc(r,8));
+ if(write_checked(f,base,r,14)!=PS_OK)return PS_IO;
  if(f->program(f->ctx,base+14,0xa55a))return PS_IO;
- uint32_t actual;if(head(f,dst,&actual)!=PS_OK||actual!=seq+1)return PS_IO;
  return PS_OK;
 }
+static int store(const ps_flash*f,unsigned slot,const ps_patch*p){
+ if(!f||!f->read||!f->erase||!f->program||slot>=PS_SLOTS||(p&&ps_check(p)!=PS_OK))return PS_RANGE;
+ unsigned bank=0;uint32_t seq=0;int rc=current(f,&bank,&seq);if(rc!=PS_OK&&rc!=PS_EMPTY)return rc;
+ int w=copy_bank(f,slot,p,rc,bank,seq);if(w!=PS_OK)return w;
+ uint32_t actual;if(head(f,1u-bank,&actual)!=PS_OK||actual!=seq+1)return PS_IO;
+ return PS_OK;
+}
+int ps_save(const ps_flash*f,unsigned slot,const ps_patch*p){if(!p)return PS_RANGE;return store(f,slot,p);}
+int ps_clear(const ps_flash*f,unsigned slot){return store(f,slot,NULL);}

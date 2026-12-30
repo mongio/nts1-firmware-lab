@@ -23,9 +23,13 @@ typedef struct {
  uint32_t units[4]; /* identity fingerprints OSC MOD DEL REV; calculated by board adapter */
  uint64_t present; /* bits 0..35; optional custom edit values can be absent, all other values required */
 } ps_patch;
-enum {PS_OK=0,PS_EMPTY=1,PS_STALE=2,PS_IO=-1,PS_CORRUPT=-2,PS_RANGE=-3};
+enum {PS_OK=0,PS_EMPTY=1,PS_STALE=2,PS_TORN=3,PS_IO=-1,PS_CORRUPT=-2,PS_RANGE=-3};
 int ps_read(const ps_flash*, unsigned, ps_patch*);
 int ps_save(const ps_flash*, unsigned, const ps_patch*);
+int ps_clear(const ps_flash*, unsigned);
+/* Raw 112-byte NPS1 record of the committed bank (backup) and validation for restore. */
+int ps_read_raw(const ps_flash*, unsigned, uint8_t out[PS_REC_BYTES]);
+int ps_record_check(const uint8_t rec[PS_REC_BYTES], unsigned, ps_patch*);
 int ps_check(const ps_patch*);
 uint32_t ps_crc(const uint8_t*,size_t);
 #endif
