@@ -210,19 +210,19 @@ button(2,1,22000);button(2,0,22080);button(2,1,22600);button(2,0,22680);assert '
 # click, another key, click: no toggle
 button(2,1,23000);button(2,0,23060);button(1,1,23100);button(1,0,23150);button(2,1,23200);button(2,0,23260);assert 'HOLD' not in display[before:]
 # double click
-button(2,1,24000);button(2,0,24060);button(2,1,24200);button(2,0,24260);assert display[-1]=='HOLD',display[-3:]
+button(2,1,24000);button(2,0,24060);button(2,1,24200);button(2,0,24260);assert display[-1]!='HOLD';call('preset_panel_poll');assert display[-1]=='HOLD',display[-3:]
 assert ('stock',bytes([0xc0,2,0])) in events[-6:]   # EG events still reach Korg's panel code
 notes.clear();note_on(62);note_off(62);assert notes==[('on',62,100)]
 note_on(65);note_off(65);assert notes==[('on',62,100),('on',65,100),('off',62)]
 note_on(65);assert notes[-2:]==[('off',65),('on',65,100)]; note_off(65)
-notes.clear();button(2,1,26000);button(2,0,26060);button(2,1,26200);button(2,0,26260);assert display[-1]=='HOFF' and notes==[('off',65)]
+notes.clear();button(2,1,26000);button(2,0,26060);button(2,1,26200);button(2,0,26260);call('preset_panel_poll');assert display[-1]=='HOFF' and notes==[('off',65)]
 notes.clear();note_on(67);note_off(67);assert notes==[('on',67,100),('off',67)]
 # touch keyboard: the lift is held back in HOLD, a new touch slides, HOFF lifts
 def rib(v):call('preset_ribbon',v)
 notes.clear();rib(9000);rib(0);assert notes==[('rib',9000),('rib',0)]
-button(2,1,28000);button(2,0,28060);button(2,1,28200);button(2,0,28260);assert display[-1]=='HOLD'
+button(2,1,28000);button(2,0,28060);button(2,1,28200);button(2,0,28260);call('preset_panel_poll');assert display[-1]=='HOLD'
 notes.clear();rib(9000);rib(0);rib(12000);rib(0);assert notes==[('rib',9000),('rib',12000)]
-button(2,1,29000);button(2,0,29060);button(2,1,29200);button(2,0,29260);assert display[-1]=='HOFF' and notes[-1]==('rib',0)
+button(2,1,29000);button(2,0,29060);button(2,1,29200);button(2,0,29260);call('preset_panel_poll');assert display[-1]=='HOFF' and notes[-1]==('rib',0)
 # EG inside the LOAD menu cancels the menu and is not counted as a click
 click(0,27000);click(0,27200);button(2,1,27400);button(2,0,27460);assert display[-1]=='EXIT';button(2,1,27600);button(2,0,27660);assert display[-1]=='EXIT'
 print('PASS r7: unit image read via MK1 (exact bytes and CRC), EG double-click HOLD on/off (long press left to the tremolo shift), latched notes released on new note and on exit, touch keyboard held too')
