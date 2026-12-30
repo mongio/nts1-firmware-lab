@@ -63,9 +63,17 @@ const blobBytes=b=>new Promise((ok,no)=>{const r=new window.FileReader();r.onloa
  const slots=[...$('uGrid').querySelectorAll('.slot span')].map(x=>x.textContent);assert.equal(slots.length,48);assert.equal(slots[2],'WAVES');assert.equal(slots[16],'CHORAL');assert.equal(slots[0],'Libero');
  assert.ok([...oscSel.options].some(o=>/U3 WAVES/.test(o.textContent))||[...window.document.querySelector('select[data-cc="53"]').options].some(o=>/U3 WAVES/.test(o.textContent)));
  // Load a deflated .ntkdigunit into OSC 5
- const pay=unit(4,'MARIOWAVE',1500),man=Buffer.from(JSON.stringify({header:{platform:'nutekt-digital',module:'osc',name:'MARIOWAVE'}}));
- const ent=(name,data)=>{const d=zlib.deflateRawSync(data),n=Buffer.from(name);const h=Buffer.alloc(30);h.writeUInt32LE(0x04034b50,0);h.writeUInt16LE(20,4);h.writeUInt16LE(8,8);h.writeUInt32LE(crc32(data),14);h.writeUInt32LE(d.length,18);h.writeUInt32LE(data.length,22);h.writeUInt16LE(n.length,26);return Buffer.concat([h,n,d]);};
- const zip=new Uint8Array(Buffer.concat([ent('unit/manifest.json',man),ent('unit/payload.bin',Buffer.from(pay)),Buffer.from([0x50,0x4b,5,6,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0])]));
+ // macOS-style archive: folder entry, data descriptors (sizes only in the central directory), __MACOSX junk
+ const pay=unit(4,'MARIOWAVE',36000),man=Buffer.from(JSON.stringify({header:{platform:'nutekt-digital',module:'osc',name:'MARIOWAVE'}}));
+ const loc=[],cen=[];let off=0;
+ const add=(name,data,deflate)=>{const d=deflate?zlib.deflateRawSync(data):data,n=Buffer.from(name),flag=deflate?8:0,meth=deflate?8:0;
+  const h=Buffer.alloc(30);h.writeUInt32LE(0x04034b50,0);h.writeUInt16LE(20,4);h.writeUInt16LE(flag,6);h.writeUInt16LE(meth,8);h.writeUInt16LE(n.length,26);
+  const dd=Buffer.alloc(16);dd.writeUInt32LE(0x08074b50,0);dd.writeUInt32LE(crc32(data),4);dd.writeUInt32LE(d.length,8);dd.writeUInt32LE(data.length,12);
+  const c=Buffer.alloc(46);c.writeUInt32LE(0x02014b50,0);c.writeUInt16LE(20,4);c.writeUInt16LE(20,6);c.writeUInt16LE(flag,8);c.writeUInt16LE(meth,10);c.writeUInt32LE(crc32(data),16);c.writeUInt32LE(d.length,20);c.writeUInt32LE(data.length,24);c.writeUInt16LE(n.length,28);c.writeUInt32LE(off,42);
+  const part=Buffer.concat([h,n,d,deflate?dd:Buffer.alloc(0)]);loc.push(part);cen.push(Buffer.concat([c,n]));off+=part.length;};
+ add('mariowave/',Buffer.alloc(0),false);add('mariowave/manifest.json',man,true);add('mariowave/payload.bin',Buffer.from(pay),true);add('__MACOSX/mariowave/._payload.bin',Buffer.from('junk'),false);
+ const cd=Buffer.concat(cen),end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50,0);end.writeUInt16LE(cen.length,8);end.writeUInt16LE(cen.length,10);end.writeUInt32LE(cd.length,12);end.writeUInt32LE(off,16);
+ const zip=new Uint8Array(Buffer.concat([...loc,cd,end]));
  $('uGrid').querySelectorAll('.slot')[4].click();setFile('uFile','mariowave.ntkdigunit',zip);await until(()=>/MARIOWAVE/.test($('uInfo').textContent),'file '+$('uInfo').textContent);
  assert.equal($('uSend').disabled,false);$('uSend').click();await until(()=>/Caricata: MARIOWAVE/.test($('uInfo').textContent),'upload '+$('uInfo').textContent);
  assert.deepEqual(Array.from(dev.units[4][4]),Array.from(pay));

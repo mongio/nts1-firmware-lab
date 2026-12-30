@@ -235,7 +235,7 @@ var MK1={
  NAK:{0x24:'NAK',0x26:'formato dati',0x27:'dimensione',0x28:'CRC',0x29:'destinazione',0x2a:'API',0x2b:'dimensione per il modulo',0x2c:'modulo',0x2d:'slot',0x2e:'formato',0x2f:'errore interno'},
  STATUS:['OK','vuoto','occupato','errore memoria','dati estranei o non validi','richiesta non valida'],
  crc32(a){let c=0xffffffff;for(const b of a){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;},
- pack(b){const o=[];for(let i=0;i<b.length;i+=7){const q=Array.from(b.slice(i,i+7));o.push(q.reduce((m,x,j)=>m|((x>>7)<<j),0),...q.map(x=>x&127));}return o;},
+ pack(b){const o=[];for(let i=0;i<b.length;i+=7){const n=Math.min(7,b.length-i);let m=0;for(let j=0;j<n;j++)m|=(b[i+j]>>7)<<j;o.push(m);for(let j=0;j<n;j++)o.push(b[i+j]&127);}return o;},
  unpack(a){const o=[];for(let i=0;i<a.length;){const m=a[i++],n=Math.min(7,a.length-i);if(m>127||!n||m>>n)throw Error('Codifica 7 bit non valida');for(let j=0;j<n;j++){const v=a[i++];if(v>127)throw Error('Byte MIDI non valido');o.push(v|((m>>j&1)<<7));}}return Uint8Array.from(o);},
  u16:(b,i)=>b[i]|b[i+1]<<8, u32:(b,i)=>(b[i]|b[i+1]<<8|b[i+2]<<16|b[i+3]<<24)>>>0,
  le32:x=>[x&255,x>>>8&255,x>>>16&255,x>>>24&255],
@@ -263,7 +263,9 @@ var MK1={
   const name=String.fromCharCode(...p.slice(18,32)).split('\0')[0].replace(/[^\x20-\x7e]/g,'?').trim();
   return {module:m,name:name||'(senza nome)',api,dev:MK1.u32(p,6),prg:MK1.u32(p,10),version:MK1.u32(p,14),params:MK1.u32(p,32)};
  },
- uploadFrame(ch,m,s,p){const raw=[...MK1.le32(p.length),...MK1.le32(MK1.crc32(p)),...p];return MK1.korg(ch,0x4a,m,s,...MK1.pack(raw));},
+ /* Built without spreading 40 KB as call arguments (engine argument limits). */
+ uploadFrame(ch,m,s,p){if(!Number.isInteger(ch)||ch<0||ch>15)throw Error('Canale non valido');const raw=new Uint8Array(8+p.length);raw.set(MK1.le32(p.length),0);raw.set(MK1.le32(MK1.crc32(p)),4);raw.set(p,8);
+  const body=MK1.pack(raw),f=new Uint8Array(10+body.length);f.set([240,66,48+ch,0,1,87,0x4a,m,s],0);f.set(body,9);f[f.length-1]=247;return f;},
  /* LAB SysEx MK1 v1 */
  lab:(op,...a)=>[240,0x7d,0x4d,0x4b,0x31,1,op,...a,247],
  isLab:(a,op)=>a.length>=9&&a[0]===240&&a[1]===0x7d&&a[2]===0x4d&&a[3]===0x4b&&a[4]===0x31&&a[5]===0x41&&a[6]===op&&a[a.length-1]===247,
@@ -274,17 +276,25 @@ var MK1={
   return b;
  },
  recordInfo(b){const v=[];for(let i=0;i<36;i++)v.push(MK1.u16(b,16+2*i));return {osc:v[0],filter:v[2],eg:v[1],mod:v[3],delay:v[4],reverb:v[5],values:v,units:[0,1,2,3].map(i=>MK1.u32(b,88+4*i))};},
- /* Minimal ZIP: stored or deflate (DecompressionStream) */
+ /* ZIP reader driven by the central directory: works with data descriptors
+    (macOS Archive Utility, Windows), folders inside the archive, stored or deflate. */
  async unzip(buf){
-  const b=new Uint8Array(buf),files={};let i=0;
-  while(i+30<=b.length&&MK1.u32(b,i)===0x04034b50){
-   const flag=MK1.u16(b,i+6),method=MK1.u16(b,i+8),csize=MK1.u32(b,i+18),nlen=MK1.u16(b,i+26),xlen=MK1.u16(b,i+28);
-   if(flag&8)throw Error('ZIP con descrittore non supportato');
-   const name=new TextDecoder().decode(b.slice(i+30,i+30+nlen)),start=i+30+nlen+xlen,data=b.slice(start,start+csize);
-   if(method===0)files[name]=data;
-   else if(method===8){if(typeof DecompressionStream!=='function')throw Error('Browser senza DecompressionStream: usa Chrome o Edge recenti');const out=await new Response(new Response(data).body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();files[name]=new Uint8Array(out);}
+  const b=new Uint8Array(buf),files={};
+  let e=-1;for(let i=b.length-22;i>=Math.max(0,b.length-65557);i--)if(MK1.u32(b,i)===0x06054b50){e=i;break;}
+  if(e<0)throw Error('Archivio ZIP non valido');
+  let n=MK1.u16(b,e+10),c=MK1.u32(b,e+16);
+  for(let k=0;k<n;k++){
+   if(MK1.u32(b,c)!==0x02014b50)throw Error('Indice ZIP danneggiato');
+   const method=MK1.u16(b,c+10),crc=MK1.u32(b,c+16),csize=MK1.u32(b,c+20),size=MK1.u32(b,c+24),nlen=MK1.u16(b,c+28),xlen=MK1.u16(b,c+30),clen=MK1.u16(b,c+32),off=MK1.u32(b,c+42);
+   const name=new TextDecoder().decode(b.slice(c+46,c+46+nlen));c+=46+nlen+xlen+clen;
+   if(name.endsWith('/')||name.startsWith('__MACOSX/')||/(^|\/)\._/.test(name))continue;
+   if(MK1.u32(b,off)!==0x04034b50)throw Error('Voce ZIP danneggiata');
+   const start=off+30+MK1.u16(b,off+26)+MK1.u16(b,off+28),data=b.slice(start,start+csize);let out;
+   if(method===0)out=data;
+   else if(method===8){if(typeof DecompressionStream!=='function')throw Error('Browser senza DecompressionStream: usa Chrome o Edge recenti');out=new Uint8Array(await new Response(new Response(data).body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());}
    else throw Error('Compressione ZIP '+method+' non supportata');
-   i=start+csize;
+   if(out.length!==size||MK1.crc32(out)!==crc)throw Error('ZIP: '+name+' danneggiato');
+   files[name]=out;
   }
   return files;
  },
@@ -320,7 +330,7 @@ let access=null,inp=null,out=null,ch=0,device=null,lab=null,busy=false,waiting=n
 for(let i=0;i<16;i++){const o=document.createElement('option');o.value=i;o.textContent=String(i+1);$('cCh').append(o);}
 function rx(e){const a=Array.from(e.data);if(a[0]===240)log('IN '+hex(a));if(waiting&&waiting.match(a)){const w=waiting;waiting=null;clearTimeout(w.timer);w.resolve(a);}}
 function ask(frame,match,timeout=2500){return new Promise((resolve,reject)=>{if(!out||waiting)return reject(Error('MIDI non disponibile'));const timer=setTimeout(()=>{waiting=null;reject(Error('Nessuna risposta'));},timeout);waiting={match,resolve,timer};try{out.send(frame);log('OUT '+hex(frame));}catch(e){clearTimeout(timer);waiting=null;reject(e);}});}
-function korgAsk(frame,fn,timeout){return ask(frame,a=>MK1.isKorg(a,ch)&&(a[6]===fn||(a.length===8&&a[6]>=0x23&&a[6]<=0x2f)),timeout).then(a=>{if(a[6]!==fn&&a[6]!==0x23)throw Error('Korg: '+(MK1.NAK[a[6]]||('codice '+a[6].toString(16))));return a;});}
+function korgAsk(frame,fn,timeout){return ask(frame,a=>MK1.isKorg(a,ch)&&(a[6]===fn||(a.length===8&&a[6]>=0x23&&a[6]<=0x2f)),timeout).then(a=>{if(a[6]!==fn&&a[6]!==0x23)throw Error('Korg rifiuta: '+(MK1.NAK[a[6]]||'errore')+' (codice '+a[6].toString(16)+')');return a;},e=>{throw Error(e.message==='Nessuna risposta'?'il synth non ha risposto entro '+Math.round(timeout/1000)+' s':e.message);});}
 function labAsk(op,args,timeout=3000){return ask(MK1.lab(op,...args),a=>MK1.isLab(a,op),timeout);}
 function setUI(){const ok=!!out&&!busy;for(const id of ['eAll','uScan'])$(id).disabled=!ok||(id==='uScan'&&!device);
  $('pRead').disabled=!ok||!lab;$('bPresets').disabled=$('bFull').disabled=!ok||!lab;
@@ -401,7 +411,7 @@ async function scanUnits(){busy=true;setUI();let n=0;$('uProg').max=48;
 $('uScan').onclick=scanUnits;
 $('uFile').onchange=async()=>{unitFile=null;const f=$('uFile').files[0];if(f)try{unitFile=await MK1.readUnitFile(f.name,await f.arrayBuffer());}catch(e){$('uInfo').textContent='File non valido: '+e.message;setUI();return;}unitText();setUI();};
 async function dump(m,s){const a=await korgAsk(MK1.korg(ch,0x1a,m,s),0x4a,10000);return MK1.slotData(a);}
-async function upload(m,s,payload){const f=MK1.uploadFrame(ch,m,s,payload);await korgAsk(f,0x23,30000);const r=await readSlot(m,s);rows[m]=rows[m]||[];rows[m][s]={slot:s,...r};return r;}
+async function upload(m,s,payload){const f=MK1.uploadFrame(ch,m,s,payload);log('Invio unità: '+f.length+' byte SysEx, payload '+payload.length+' byte, CRC '+MK1.crc32(payload).toString(16));await korgAsk(f,0x23,30000);const r=await readSlot(m,s);rows[m]=rows[m]||[];rows[m][s]={slot:s,...r};return r;}
 $('uSend').onclick=async()=>{const m=MK1.MODULES.find(x=>x.id===sel.m),r=rows[sel.m]?.[sel.s];
  if(!confirm('Caricare '+unitFile.info.name+' in '+m.name+' '+(sel.s+1)+(r&&r.empty===false?' al posto di '+r.name:'')+'? I preset che usano questo slot risponderanno WAIT.'))return;
  busy=true;setUI();$('uInfo').textContent='Invio in corso: non scollegare.';
