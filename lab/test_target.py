@@ -197,18 +197,25 @@ while True:
  back+=unpack(r[12:-1]);c+=1
 assert back==img and c==(len(img)+111)//112
 usb(HDR+bytes([1,0x10,4,0,0xf7]));assert reply()[7]==1
-# EG long press: HOLD latches, a new note drops the old one, long press again releases
+# EG double click: HOLD latches, a new note drops the old one, double click again releases
 def at(ms):u.mem_write(0x40000024,struct.pack('<I',ms*1000))
 def note_on(n,v=100):call('preset_note_on',n,v)
 def note_off(n):call('preset_note_off',n)
 notes.clear();note_on(60);note_off(60);assert notes==[('on',60,100),('off',60)]
-at(20000);button(2,1,20000);at(20300);call('preset_panel_poll');assert display[-1]!='HOLD'
-at(20800);call('preset_panel_poll');assert display[-1]=='HOLD';button(2,0,20900)
+# long press (tremolo shift) and two long presses never toggle
+before=len(display);button(2,1,20000);button(2,0,20800);button(2,1,21000);button(2,0,21600);assert 'HOLD' not in display[before:]
+# a single click, or two clicks too far apart, do nothing
+button(2,1,22000);button(2,0,22080);button(2,1,22600);button(2,0,22680);assert 'HOLD' not in display[before:]
+# click, another key, click: no toggle
+button(2,1,23000);button(2,0,23060);button(1,1,23100);button(1,0,23150);button(2,1,23200);button(2,0,23260);assert 'HOLD' not in display[before:]
+# double click
+button(2,1,24000);button(2,0,24060);button(2,1,24200);button(2,0,24260);assert display[-1]=='HOLD',display[-3:]
+assert ('stock',bytes([0xc0,2,0])) in events[-6:]   # EG events still reach Korg's panel code
 notes.clear();note_on(62);note_off(62);assert notes==[('on',62,100)]
 note_on(65);note_off(65);assert notes==[('on',62,100),('on',65,100),('off',62)]
 note_on(65);assert notes[-2:]==[('off',65),('on',65,100)]; note_off(65)
-# short EG press does nothing
-before=len(display);button(2,1,22000);at(22200);call('preset_panel_poll');button(2,0,22250);assert display[-1]!='HOFF'
-notes.clear();button(2,1,23000);at(23750);call('preset_panel_poll');assert display[-1]=='HOFF' and notes==[('off',65)];button(2,0,23800)
+notes.clear();button(2,1,26000);button(2,0,26060);button(2,1,26200);button(2,0,26260);assert display[-1]=='HOFF' and notes==[('off',65)]
 notes.clear();note_on(67);note_off(67);assert notes==[('on',67,100),('off',67)]
-print('PASS r7: unit image read via MK1 (exact bytes and CRC), EG long-press HOLD on/off, latched notes released on new note and on exit')
+# EG inside the LOAD menu cancels the menu and is not counted as a click
+click(0,27000);click(0,27200);button(2,1,27400);button(2,0,27460);assert display[-1]=='EXIT';button(2,1,27600);button(2,0,27660);assert display[-1]=='EXIT'
+print('PASS r7: unit image read via MK1 (exact bytes and CRC), EG double-click HOLD on/off (long press left to the tremolo shift), latched notes released on new note and on exit')

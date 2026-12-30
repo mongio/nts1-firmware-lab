@@ -22,10 +22,12 @@ typedef struct{uint32_t magic;mk1_menu menu;sx_state sx;} state;
 #define SX_TX ((uint8_t*)(uintptr_t)0xc07f0100u)
 #define SX_TMP ((uint8_t*)(uintptr_t)0xc07f0200u)
 #define SX_PATCH ((ps_patch*)(uintptr_t)0xc07f0280u)
-/* r7 EG HOLD: long press EG latches the notes, long press again releases them. */
-#define HOLD_MAGIC 0x484f4c44u
-#define HOLD_LONG_US 700000u
-typedef struct{uint32_t magic;uint32_t press_at;uint8_t on,armed,pad[2];uint8_t held[20];} hold_state;
+/* r7 EG HOLD: double click on EG latches the notes, double click again releases them.
+ * (A long press on EG is Korg's tremolo shift, so it cannot be used.) */
+#define HOLD_MAGIC 0x484f4c45u
+#define HOLD_SHORT_US 250000u
+#define HOLD_DOUBLE_US 350000u
+typedef struct{uint32_t magic;uint32_t press_at,last_click;uint8_t on,armed,click,pad;uint8_t held[20];} hold_state;
 #define H ((volatile hold_state*)(uintptr_t)0xc07f0300u)
 _Static_assert(sizeof(state)<=STACK_RESERVE,"state exceeds reserved space");
 #define S ((state*)(uintptr_t)STATE_BASE)
@@ -103,15 +105,22 @@ static uint32_t micros_now(void){uintptr_t timer=PTR32(0x20010534u);return PTR32
 void* preset_panel_create(void*base,uint32_t len,uint32_t pri,void*entry,void*arg){
  if((uintptr_t)base!=STATE_BASE||len!=0x548u||PTR8(0x2000842au)||PTR8(0x42410238u))return FN(0x080207a4,void*(*)(void*,uint32_t,uint32_t,void*,void*))(base,len,pri,entry,arg);
  S->magic=0;menu_init(&S->menu);sx_init(&S->sx);
- H->magic=0;H->on=0;H->armed=0;for(unsigned i=0;i<sizeof H->held;i++)H->held[i]=0;H->magic=HOLD_MAGIC;
+ H->magic=0;H->on=0;H->armed=0;H->click=0;H->last_click=0;for(unsigned i=0;i<sizeof H->held;i++)H->held[i]=0;H->magic=HOLD_MAGIC;
  S->magic=MAGIC;
  return FN(0x080207a4,void*(*)(void*,uint32_t,uint32_t,void*,void*))( (uint8_t*)base+STACK_RESERVE,len-STACK_RESERVE,pri,entry,arg);
 }
+static void hold_toggle(void);
 void preset_panel_dispatch(const uint8_t*msg){
  void (*stock)(const uint8_t*)=FN(0x08033e08,void(*)(const uint8_t*));
  if(PTR8(0x2000842au)||PTR8(0x42410238u)||S->magic!=MAGIC||FN(0x080273d0,uint32_t(*)(void))()!=3){stock(msg);return;}
  uint8_t cmd=msg[0]&7u,old=S->menu.mode;
- if(cmd==0&&msg[1]==SW_EG&&H->magic==HOLD_MAGIC){if(msg[2]&1){if(S->menu.mode==MENU_OFF){H->press_at=micros_now();H->armed=1;}}else H->armed=0;}
+ if(cmd==0&&msg[1]<7&&H->magic==HOLD_MAGIC){uint32_t now=micros_now();
+  if(msg[1]!=SW_EG)H->click=0;                                   /* any other key breaks the double click */
+  else if(msg[2]&1){H->armed=S->menu.mode==MENU_OFF;H->press_at=now;}
+  else if(H->armed){H->armed=0;
+   if(now-H->press_at>HOLD_SHORT_US)H->click=0;                  /* long press = tremolo shift, not a click */
+   else if(H->click&&now-H->last_click<=HOLD_DOUBLE_US){H->click=0;hold_toggle();}
+   else{H->click=1;H->last_click=now;}}}
  if(cmd==0&&msg[1]<7){int swallow=menu_key(&S->menu,msg[1],msg[2]&1,micros_now());if(!swallow)stock(msg);
   if(S->menu.mode==MENU_LOAD||S->menu.mode==MENU_SAVE){if(old!=S->menu.mode)draw_menu();}
   else if(S->menu.mode==MENU_BUSY&&old!=MENU_BUSY)popup("BUSY",1500);
@@ -222,7 +231,6 @@ int preset_panel_poll(void){
  uint32_t sp;__asm volatile("mov %0,sp":"=r"(sp));
  /* Nonzero means the stock panel loop is ending (shutdown/mode change). */
  if(result){if(S->menu.job)menu_done(&S->menu);S->sx.ready=SX_IDLE;return result;}
- if(H->magic==HOLD_MAGIC&&H->armed&&S->menu.mode==MENU_OFF&&micros_now()-H->press_at>=HOLD_LONG_US){H->armed=0;hold_toggle();}
  if(!S->menu.job){if(S->sx.ready!=SX_IDLE)sysex_service(sp);return result;}
  const char* reason=(sp>STATE_BASE+STACK_RESERVE+680u&&sp<STATE_BASE+0x548u)?blocked():"STAK";
  if(reason){menu_done(&S->menu);popup(reason,2200);return result;}

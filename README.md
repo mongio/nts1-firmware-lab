@@ -25,11 +25,11 @@ Dopo un avvio normale, rilascia le note e ferma l’arpeggiatore.
 - **Salva** con doppio clic su FILTER. Scegli SP01–SP32 con TYPE. Premi e rilascia FILTER per sovrascrivere lo slot.
 - **Carica** con doppio clic su OSC. Scegli LP01–LP32 con TYPE. Premi e rilascia OSC per richiamare il timbro. Il tempo corrente resta invariato.
 - **Annulla** con EG prima della conferma.
-- **HOLD** · tieni premuto EG per quasi un secondo: le note restano suonate (con l’arpeggiatore fa da latch), una nota nuova prende il posto della precedente. Tieni premuto di nuovo EG per uscire (HOFF). Per SAVE e LOAD esci prima da HOLD.
+- **HOLD** · doppio clic su EG: le note restano suonate (con l’arpeggiatore fa da latch), una nota nuova prende il posto della precedente. Doppio clic su EG di nuovo per uscire (HOFF). La pressione lunga di EG resta il tremolo Korg. Per SAVE e LOAD esci prima da HOLD.
 
 ## Novità della r7
 
-- HOLD sull’inviluppo con pressione lunga di EG.
+- HOLD sull’inviluppo con doppio clic su EG (la pressione lunga è già usata da Korg per il tremolo).
 - Lettura delle unità logue installate attraverso il canale MK1, a blocchi da 112 byte: il dump Korg 4Ah perde byte via USB e rendeva inaffidabili esportazione e backup.
 - Librarian in stile Korg: modifiche in sospeso (nuove unità, spostamenti con il comando Korg 1Eh, rimozioni) applicate e verificate con un solo pulsante.
 
