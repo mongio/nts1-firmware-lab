@@ -3,6 +3,7 @@ const assert=require('assert'),fs=require('fs'),zlib=require('zlib');
 const {JSDOM}=require('jsdom');
 const html=fs.readFileSync('../web/NTS1-MkI-LAB-Editor-r6.html','utf8');
 const crc32=a=>{let c=0xffffffff;for(const b of a){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;};
+const padPack=b=>{const o=pack(b);while(o.length%8)o.push(0);return o;};
 const pack=b=>{const o=[];for(let i=0;i<b.length;i+=7){const q=Array.from(b.slice(i,i+7));o.push(q.reduce((m,x,j)=>m|((x>>7)<<j),0),...q.map(x=>x&127));}return o;};
 const unpack=a=>{const o=[];for(let i=0;i<a.length;){const m=a[i++],n=Math.min(7,a.length-i);for(let j=0;j<n;j++)o.push(a[i++]|((m>>j&1)<<7));}return Uint8Array.from(o);};
 const le32=x=>[x&255,x>>>8&255,x>>>16&255,x>>>24&255];
@@ -14,7 +15,7 @@ function unit(module,name,size=600,plat=3){const c=code(module,size),d=new Uint8
 function record(slot,osc){const r=new Uint8Array(112);r.set(Buffer.from('NPS1'),0);r[4]=slot;r[5]=1;const present=2**36-1;r.set(le32(present>>>0),8);r.set(le32(Math.floor(present/2**32)),12);
  for(let i=0;i<36;i++){const v=i===0?osc:100+i;r[16+2*i]=v&255;r[17+2*i]=v>>8;}for(let i=0;i<4;i++)r.set(le32(0x4b000001+i),88+4*i);r.set(le32(crc32(r.slice(0,108))),108);return r;}
 // ---------- device ----------
-const dev={units:{4:{},1:{},2:{},3:{}},presets:new Array(32).fill(null),busy:'',dumpWithSlot:false,sent:[],cc:[]};
+const dev={fmt:'A',units:{4:{},1:{},2:{},3:{}},presets:new Array(32).fill(null),busy:'',dumpWithSlot:false,sent:[],cc:[]};
 dev.units[4][2]=unit(4,'WAVES');dev.units[1][0]=unit(1,'CHORAL');dev.presets[0]=record(0,0);dev.presets[5]=record(5,4);dev.presets[31]=record(31,2);
 const listeners=[];
 function reply(r){queueMicrotask(()=>{for(const f of listeners)f({data:Uint8Array.from(r)});});}
@@ -23,8 +24,8 @@ function handle(a){
  if(a[0]>>4===0xb){dev.cc.push(a);return;}
  if(a.join()==='240,66,80,0,2,247')return reply([240,66,80,1,0,2,87,1,0,0,1,0,20,0,247]);
  if(a[1]===66&&a[2]===48&&a[5]===87){const f=a[6],m=a[7],s=a[8],K=[240,66,48,0,1,87];
-  if(f===0x19){const u=dev.units[m]?.[s];const h=u&&!(m===4&&s===2)?Array.from(u.slice(0,32)):Array(32).fill(0); /* OSC 3: status that looks empty, like the factory WAVES case */return reply([...K,0x49,m,s,...pack(h),247]);}
-  if(f===0x1a){const u=dev.units[m]?.[s]||new Uint8Array(0);const raw=[...le32(u.length),...le32(u.length?crc32(u):0),...u];return reply([...K,0x4a,...(dev.dumpWithSlot?[m,s]:[]),...pack(raw),247]);}
+  if(f===0x19){const u=dev.units[m]?.[s];const h=u&&!(m===4&&s===2)?Array.from(u.slice(0,32)):Array(32).fill(0); /* OSC 3: status that looks empty, like the factory WAVES case */if(dev.fmt==='B'){const st=u?[...le32(u.length),...le32(crc32(u)),...u.slice(0,24)]:Array(32).fill(0);return reply([...K,0x49,...padPack(st),247]);}return reply([...K,0x49,m,s,...pack(h),247]);}
+  if(f===0x1a){const u=dev.units[m]?.[s]||new Uint8Array(0);const raw=[...le32(u.length),...le32(u.length?crc32(u):0),...u];return reply([...K,0x4a,...(dev.dumpWithSlot||dev.fmt==='B'?[m,s]:[]),...(dev.fmt==='B'?padPack(raw):pack(raw)),247]);}
   if(f===0x4a){const raw=unpack(a.slice(9,-1));const n=raw[0]|raw[1]<<8|raw[2]<<16|raw[3]<<24,c=(raw[4]|raw[5]<<8|raw[6]<<16|raw[7]<<24)>>>0,p=raw.slice(8);
    if(n!==p.length)return reply([...K,0x27,247]);if(crc32(p)!==c)return reply([...K,0x28,247]);if((p[0]&0x7f)!==m)return reply([...K,0x2c,247]);dev.units[m][s]=p;return reply([...K,0x23,247]);}
   if(f===0x1b){delete dev.units[m][s];return reply([...K,0x23,247]);}
@@ -121,6 +122,11 @@ const blobBytes=b=>new Promise((ok,no)=>{const r=new window.FileReader();r.onloa
  // A damaged backup is refused before anything is sent
  const bad=JSON.parse(json);bad.presets[0].record=Buffer.from(Buffer.from(bad.presets[0].record,'base64').map((x,i)=>i===20?x^1:x)).toString('base64');
  setFile('bFile','bad.json',new Uint8Array(Buffer.from(JSON.stringify(bad))));await until(()=>/File non valido/.test($('bInfo').textContent),'bad backup');assert.equal($('bRestoreP').disabled,true);
+ // Other answer layouts (status = size/CRC + header start without slot bytes, padded 7-bit dumps)
+ dev.fmt='B';$('uScan').click();await until(()=>/48 posizioni/.test($('uInfo').textContent)&&!$('uScan').disabled,'scan B');
+ const sb=[...$('uGrid').querySelectorAll('.slot span')].map(x=>x.textContent);assert.equal(sb[2],'WAVES');assert.equal(sb[4],'MARIOWAVE');assert.equal(sb[6],'FILANDA');assert.equal(sb[16],'CHORAL');assert.equal(sb[0],'Libero');
+ assert.ok([...window.document.querySelector('select[data-cc="53"]').options].some(o=>o.textContent==='U3 WAVES'));
+ dev.fmt='A';
  // Only whitelisted messages were ever sent
  assert.ok(dev.sent.every(a=>a[0]>>4===0xb||(a[1]===66&&[0x19,0x1a,0x4a,0x1b].includes(a[6]))||a[1]===0x7d||a[2]===80));
  console.log('PASS r6 editor: identify, status cross-checked with slot data, + LAB r6, CC types, 48-slot inventory, .ntkdigunit deflate upload/export/reimport, preset read, full backup, verified restore of presets and units, busy gate, damaged backup refused');
