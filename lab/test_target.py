@@ -19,7 +19,7 @@ def ret(v=0):
 def hook(u,a,size,_):
  global locked,minsp
  minsp=min(minsp,u.reg_read(UC_ARM_REG_SP))
- if a not in DSP|{0x80207a4,0x80273d0,0x8033e08,0x802e920,0x80328d8,0x8020e28,0x8020e6c,0x8026590,0x80265b4,0x80265f0,0x8026698,0x8020932,0x802cc18,0x8033bfc,0x8033b30,0x802b718,0x802caa0,0x802caac,0x802c748,0x80306dc,0x8030760,0x802a994,0x802aa6e,0x8029fd0,0x802a04c}:return
+ if a not in DSP|{0x80207a4,0x80273d0,0x8033e08,0x802e920,0x80328d8,0x8020e28,0x8020e6c,0x8026590,0x80265b4,0x80265f0,0x8026698,0x8020932,0x802cc18,0x8033bfc,0x8033b30,0x802b718,0x802caa0,0x802caac,0x802c748,0x80306dc,0x8030760,0x8030628,0x802a994,0x802aa6e,0x8029fd0,0x802a04c}:return
  r0,r1,r2,r3=[u.reg_read(r) for r in (UC_ARM_REG_R0,UC_ARM_REG_R1,UC_ARM_REG_R2,UC_ARM_REG_R3)]
  if a==0x80207a4:
   assert (r0,r1,r2,r3) in ((0x2000cef8,0x528,255,0x8032dc9),(0x2000ced8,0x548,255,0x8032dc9));events.append(('create',r0,r1));ret(0x2000d3e8);return
@@ -33,6 +33,7 @@ def hook(u,a,size,_):
  if a==0x802b718:usb_seen.append(r1&255);ret(usb_accept);return
  if a==0x80306dc:notes.append(('on',r0,r1));ret();return
  if a==0x8030760:notes.append(('off',r0));ret();return
+ if a==0x8030628:notes.append(('rib',r0));ret();return
  if a==0x802a994:ret(unit_ptr if r0==unit_slot else 0);return
  if a==0x802aa6e:ret(unit_len if r0==unit_slot else 0);return
  if a in (0x8029fd0,0x802a04c):ret(0);return
@@ -216,6 +217,12 @@ note_on(65);note_off(65);assert notes==[('on',62,100),('on',65,100),('off',62)]
 note_on(65);assert notes[-2:]==[('off',65),('on',65,100)]; note_off(65)
 notes.clear();button(2,1,26000);button(2,0,26060);button(2,1,26200);button(2,0,26260);assert display[-1]=='HOFF' and notes==[('off',65)]
 notes.clear();note_on(67);note_off(67);assert notes==[('on',67,100),('off',67)]
+# touch keyboard: the lift is held back in HOLD, a new touch slides, HOFF lifts
+def rib(v):call('preset_ribbon',v)
+notes.clear();rib(9000);rib(0);assert notes==[('rib',9000),('rib',0)]
+button(2,1,28000);button(2,0,28060);button(2,1,28200);button(2,0,28260);assert display[-1]=='HOLD'
+notes.clear();rib(9000);rib(0);rib(12000);rib(0);assert notes==[('rib',9000),('rib',12000)]
+button(2,1,29000);button(2,0,29060);button(2,1,29200);button(2,0,29260);assert display[-1]=='HOFF' and notes[-1]==('rib',0)
 # EG inside the LOAD menu cancels the menu and is not counted as a click
 click(0,27000);click(0,27200);button(2,1,27400);button(2,0,27460);assert display[-1]=='EXIT';button(2,1,27600);button(2,0,27660);assert display[-1]=='EXIT'
-print('PASS r7: unit image read via MK1 (exact bytes and CRC), EG double-click HOLD on/off (long press left to the tremolo shift), latched notes released on new note and on exit')
+print('PASS r7: unit image read via MK1 (exact bytes and CRC), EG double-click HOLD on/off (long press left to the tremolo shift), latched notes released on new note and on exit, touch keyboard held too')

@@ -27,7 +27,7 @@ typedef struct{uint32_t magic;mk1_menu menu;sx_state sx;} state;
 #define HOLD_MAGIC 0x484f4c45u
 #define HOLD_SHORT_US 250000u
 #define HOLD_DOUBLE_US 350000u
-typedef struct{uint32_t magic;uint32_t press_at,last_click;uint8_t on,armed,click,pad;uint8_t held[20];} hold_state;
+typedef struct{uint32_t magic;uint32_t press_at,last_click;uint8_t on,armed,click,ribbon;uint8_t held[20];} hold_state;
 #define H ((volatile hold_state*)(uintptr_t)0xc07f0300u)
 _Static_assert(sizeof(state)<=STACK_RESERVE,"state exceeds reserved space");
 #define S ((state*)(uintptr_t)STATE_BASE)
@@ -105,7 +105,7 @@ static uint32_t micros_now(void){uintptr_t timer=PTR32(0x20010534u);return PTR32
 void* preset_panel_create(void*base,uint32_t len,uint32_t pri,void*entry,void*arg){
  if((uintptr_t)base!=STATE_BASE||len!=0x548u||PTR8(0x2000842au)||PTR8(0x42410238u))return FN(0x080207a4,void*(*)(void*,uint32_t,uint32_t,void*,void*))(base,len,pri,entry,arg);
  S->magic=0;menu_init(&S->menu);sx_init(&S->sx);
- H->magic=0;H->on=0;H->armed=0;H->click=0;H->last_click=0;for(unsigned i=0;i<sizeof H->held;i++)H->held[i]=0;H->magic=HOLD_MAGIC;
+ H->magic=0;H->on=0;H->armed=0;H->click=0;H->last_click=0;H->ribbon=0;for(unsigned i=0;i<sizeof H->held;i++)H->held[i]=0;H->magic=HOLD_MAGIC;
  S->magic=MAGIC;
  return FN(0x080207a4,void*(*)(void*,uint32_t,uint32_t,void*,void*))( (uint8_t*)base+STACK_RESERVE,len-STACK_RESERVE,pri,entry,arg);
 }
@@ -167,9 +167,19 @@ void preset_note_off(uint32_t note){
  if(!hold_ready()||!H->on||note>=160){stock_off(note);return;}
  uint32_t k=lock();H->held[note>>3]|=(uint8_t)(1u<<(note&7));unlock(k);
 }
+/* Touch keyboard (ribbon): Korg's handler takes the position, 0 = finger lifted.
+ * In HOLD the lift is kept back; a new touch moves the held note (legato). */
+static void stock_ribbon(uint32_t pos){FN(0x08030628,void(*)(uint32_t))(pos);}
+void preset_ribbon(uint32_t pos){
+ if(!hold_ready()||!H->on){stock_ribbon(pos);return;}
+ if(!pos){H->ribbon=1;return;}
+ H->ribbon=0;stock_ribbon(pos);
+}
 static void hold_toggle(void){
- if(!H->on){H->on=1;popup("HOLD",1200);return;}
- H->on=0;uint8_t was[20];take_latched(0xff,was);release_map(was);popup("HOFF",1200);
+ if(!H->on){H->on=1;H->ribbon=0;popup("HOLD",1200);return;}
+ H->on=0;uint8_t was[20];take_latched(0xff,was);release_map(was);
+ if(H->ribbon){H->ribbon=0;stock_ribbon(0);}
+ popup("HOFF",1200);
 }
 /* Stock page redraw (OSC, FILTER, EG, MOD, DELAY, REVERB, ARP, edits): the same
  * routine the panel uses when a section button is pressed. It reads the live

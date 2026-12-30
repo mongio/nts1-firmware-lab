@@ -21,16 +21,17 @@ def build(src,elf):
  out=bytearray(stock);end=START+len(blob);balance=(end+1)&~1
  assert balance+2<=0x5c000 and stock[START:balance+2]==b'\xff'*(balance+2-START)
  out[START:end]=blob
- hook=[(0x0337b0,0x080207a4,'preset_panel_create'),(0x033168,0x08033e08,'preset_panel_dispatch'),(0x033060,0x080328d8,'preset_panel_poll'),(0x02cbae,0x0802b718,'preset_usb_byte'),(0x02b7ca,0x080306dc,'preset_note_on'),(0x02b7c2,0x08030760,'preset_note_off'),(0x02dc42,0x080306dc,'preset_note_on'),(0x02dc58,0x08030760,'preset_note_off')]
- for off,orig,name in hook:
-  assert stock[off:off+4]==branch(BASE+off,orig),f'Unexpected call {off:x}'
-  out[off:off+4]=branch(BASE+off,sym[name])
+ hook=[(0x0337b0,0x080207a4,'preset_panel_create'),(0x033168,0x08033e08,'preset_panel_dispatch'),(0x033060,0x080328d8,'preset_panel_poll'),(0x02cbae,0x0802b718,'preset_usb_byte'),(0x02b7ca,0x080306dc,'preset_note_on'),(0x02b7c2,0x08030760,'preset_note_off'),(0x02dc42,0x080306dc,'preset_note_on'),(0x02dc58,0x08030760,'preset_note_off'),(0x02d9b2,0x08030628,'preset_ribbon',False)]
+ for h in hook:
+  off,orig,name=h[:3];link=h[3] if len(h)>3 else True
+  assert stock[off:off+4]==branch(BASE+off,orig,link),f'Unexpected call {off:x}'
+  out[off:off+4]=branch(BASE+off,sym[name],link)
  struct.pack_into('<H',out,balance,(0xffff-sum16(out))&0xffff)
  assert sum16(out)==0 and out[:0x20000]==stock[:0x20000]
  # Full immutable panel image and stock version/marker.
  assert out[0x51db4:0x51db4+7825]==stock[0x51db4:0x51db4+7825]
  assert out[0x7fc00:0x80000]==stock[0x7fc00:0x80000]
- ranges=[(START,balance+2)]+[(s,s+4) for s,_,_ in hook]
+ ranges=[(START,balance+2)]+[(h[0],h[0]+4) for h in hook]
  assert all(a==b or any(l<=i<r for l,r in ranges) for i,(a,b) in enumerate(zip(stock,out)))
  return raw[:256]+out,sym
 if __name__=='__main__':
