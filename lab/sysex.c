@@ -45,6 +45,23 @@ unsigned sx_reply(const uint8_t*req,unsigned len,uint8_t out[SX_OUT],uint8_t*rec
  for(unsigned i=0;i<sizeof prefix;i++)if(req[i]!=prefix[i])return 0;
  uint8_t op=req[5];const uint8_t*a=req+6;unsigned n=len-6;
  if(op==0){unsigned o=head(out,0,SX_OK);out[o++]=SX_PROTO;out[o++]=SX_REVISION;out[o++]=PS_SLOTS;out[o++]=PS_REC_BYTES;out[o++]=0xf7;return o;}
+ if(op==0x10||op==0x11){
+  static const uint8_t slots[5]={0,16,8,8,16};
+  unsigned want=op==0x10?2:4;uint8_t m=n>0?a[0]:0,s=n>1?a[1]:0;
+  unsigned o=head(out,op,SX_BAD);out[o++]=m&0x7f;out[o++]=s&0x7f;
+  if(n!=want||m<1||m>4||s>=slots[m]||!ops->unit){out[o++]=0xf7;return o;}
+  uint32_t len=0;const uint8_t*p=ops->unit(ops->ctx,m,s,&len);
+  if(!p||!len){out[7]=SX_EMPTY;out[o++]=0xf7;return o;}
+  if(op==0x10){uint32_t c=ps_crc(p,len);out[7]=SX_OK;
+   for(unsigned i=0;i<5;i++)out[o++]=(uint8_t)((len>>(7*i))&0x7f);
+   for(unsigned i=0;i<5;i++)out[o++]=(uint8_t)((c>>(7*i))&0x7f);
+   out[o++]=0xf7;return o;}
+  uint32_t chunk=(uint32_t)a[2]|((uint32_t)a[3]<<7),off=chunk*SX_CHUNK;
+  out[o++]=a[2];out[o++]=a[3];
+  if(off>=len){out[o++]=0xf7;return o;}
+  uint32_t k=len-off<SX_CHUNK?len-off:SX_CHUNK;out[7]=SX_OK;
+  o+=sx_pack(p+off,k,out+o);out[o++]=0xf7;return o;
+ }
  if(op>3){unsigned o=head(out,op&0x7f,SX_BAD);out[o++]=0xf7;return o;}
  uint8_t slot=n?a[0]:0x7f;
  if(!n||slot>=PS_SLOTS||(op==2&&n!=1+SX_PACKED)||(op!=2&&n!=1)){unsigned o=head(out,op,SX_BAD);out[o++]=slot&0x7f;out[o++]=0xf7;return o;}

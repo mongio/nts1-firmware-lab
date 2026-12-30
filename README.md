@@ -1,18 +1,18 @@
 # NTS-1 Firmware Lab · mkI
 
-**LAB r6 · preset interni, backup via USB · editor unico (Editor MIDI, Librarian, Installer USB)**
+**LAB r7 · preset interni, HOLD sull’inviluppo, backup via USB · editor unico (Editor MIDI, Librarian, Installer USB)**
 
 Progetto indipendente per Korg NTS-1 digital kit di prima serie, con sistema M1.20 e pannello P1.00. Per il **mkII** usa il progetto separato [MTXT-1](https://github.com/mongio/nts1-mkii-firmware-lab).
 
 ## Editor
 
-[NTS1-MkI-LAB-Editor-r6.html](web/NTS1-MkI-LAB-Editor-r6.html) · scaricalo con **Download raw file** e aprilo in Chrome o Edge sul computer. Consenti MIDI con SysEx.
+[NTS1-MkI-LAB-Editor-r7.html](web/NTS1-MkI-LAB-Editor-r7.html) · scaricalo con **Download raw file** e aprilo in Chrome o Edge sul computer. Consenti MIDI con SysEx.
 
 | Scheda | Avvio del synth | Funzioni |
 | --- | --- | --- |
 | Editor MIDI | Normale | Tipi e manopole di OSC, FILTER, EG, MOD, DELAY, REVERB e ARP via CC |
-| Librarian | Normale | Unità logue: inventario dei 48 slot, caricamento di file .ntkdigunit, esportazione, svuotamento. Preset P01–P32: lettura, backup, ripristino verificato, svuotamento (richiede r6) |
-| Installer USB | Tieni premuto OSC mentre colleghi il cavo USB, controlla S.uPd | Verifica le porte, genera e installa la r6 oppure ripristina il sistema Korg originale |
+| Librarian | Normale | Unità logue come nel Librarian Korg: trascini i file sugli slot liberi (anche .prlgunit e .mnlgxdunit), sposti le unità tra gli slot, segni quelle da togliere e installi tutto con un pulsante. Esportazione affidabile con r7. Preset P01–P32: lettura, backup, ripristino verificato, svuotamento |
+| Installer USB | Tieni premuto OSC mentre colleghi il cavo USB, controlla S.uPd | Verifica le porte, genera e installa la r7 oppure ripristina il sistema Korg originale |
 
 Per generare il firmware serve il VSB originale estratto dal [pacchetto Korg 1.20](https://www.korg.com/us/support/download/software/0/832/4458/). Il file resta sul computer. Il repository contiene il codice della modifica e non distribuisce immagini VSB.
 
@@ -25,6 +25,13 @@ Dopo un avvio normale, rilascia le note e ferma l’arpeggiatore.
 - **Salva** con doppio clic su FILTER. Scegli SP01–SP32 con TYPE. Premi e rilascia FILTER per sovrascrivere lo slot.
 - **Carica** con doppio clic su OSC. Scegli LP01–LP32 con TYPE. Premi e rilascia OSC per richiamare il timbro. Il tempo corrente resta invariato.
 - **Annulla** con EG prima della conferma.
+- **HOLD** · tieni premuto EG per quasi un secondo: le note restano suonate (con l’arpeggiatore fa da latch), una nota nuova prende il posto della precedente. Tieni premuto di nuovo EG per uscire (HOFF). Per SAVE e LOAD esci prima da HOLD.
+
+## Novità della r7
+
+- HOLD sull’inviluppo con pressione lunga di EG.
+- Lettura delle unità logue installate attraverso il canale MK1, a blocchi da 112 byte: il dump Korg 4Ah perde byte via USB e rendeva inaffidabili esportazione e backup.
+- Librarian in stile Korg: modifiche in sospeso (nuove unità, spostamenti con il comando Korg 1Eh, rimozioni) applicate e verificate con un solo pulsante.
 
 ## Novità della r6
 
@@ -39,8 +46,10 @@ Dopo un avvio normale, rilascia le note e ferma l’arpeggiatore.
 | Versione | Risultato |
 | --- | --- |
 | r5 su hardware | SAVE e LOAD funzionano. Dopo LOAD il display poteva restare sull’oscillatore precedente |
+| r6 su hardware | Display dopo LOAD, preset, backup dei preset e caricamento delle unità confermati. Il dump Korg delle unità arriva tronco |
+| r7 in emulazione | Come la r6, più HOLD, lettura delle unità via MK1 e Librarian a modifiche in sospeso |
 | r6 in emulazione | Tutte le prove di `lab/verifica.sh` passate: memoria preset con interruzioni simulate, codice ARM della patch sul firmware Korg emulato, installazione e ritorno al Korg nel bootloader emulato, editor contro un NTS-1 simulato |
-| r6 su hardware | Da provare |
+| r7 su hardware | Da provare |
 
 [Protocollo SysEx MK1](lab/sysex.h) · [Sorgenti e test](lab/) · [Sequenza di verifica](lab/verifica.sh)
 

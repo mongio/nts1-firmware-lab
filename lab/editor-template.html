@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NTS-1 mkI LAB r6 • Editor, Librarian e installer USB</title>
+<title>NTS-1 mkI LAB r7 • Editor, Librarian e installer USB</title>
 <style>
 *{box-sizing:border-box}:root{color-scheme:dark;--bg:#101317;--line:#393f45;--panel:#1b2025;--ink:#f2f3ef;--soft:#aab7bf;--accent:#78efd2;--orange:#ffab69;--red:#ff7a6b;--font:ui-monospace,'SFMono-Regular',Consolas,monospace}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
@@ -31,14 +31,14 @@ article select{margin:0 0 14px}.bank{display:flex;justify-content:space-around;g
 .grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
 .slots{display:grid;gap:4px}.slot{display:flex;gap:8px;align-items:center;justify-content:space-between;text-align:left;width:100%;min-height:32px;padding:5px 10px;font-weight:400;font-size:13px}
 .slot b{font:12px var(--font);color:var(--soft);min-width:26px}.slot span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.slot i{font-style:normal;font-size:11px;color:var(--soft)}
-.slot.sel{border-color:var(--accent);background:#20373a}.drop{outline:2px dashed var(--accent);outline-offset:2px}.slot.empty span{color:#6f7b83}.slot.err span{color:var(--red)}
+.slot.sel{border-color:var(--accent);background:#20373a}.drop{outline:2px dashed var(--accent);outline-offset:2px}.slot.pend{border-color:var(--orange)}.slot.pend i{color:var(--orange)}.slot.empty span{color:#6f7b83}.slot.err span{color:var(--red)}
 .presets{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 progress{width:100%;height:12px;margin-top:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#151a1e;border-radius:7px;padding:10px;max-height:220px;overflow:auto}pre:empty{display:none}
 details{margin-top:10px}summary{color:#8ed6ff;cursor:pointer}.hidden{display:none!important}
 footer{margin:30px 0 10px;border-top:1px solid var(--line);padding-top:14px}
 #write:enabled{background:#8c3626}#writeStatus,#probeStatus{font-weight:bold}#portStatus{color:#ffd090;font-weight:600}#trace{max-height:250px}
 </style></head><body><main>
-<header><div class="brand"><h1>NTS-1 mkI LAB <em>r6</em></h1><span class="tag">M1.20 · PANNELLO P1.00</span><span class="tag warn">SPERIMENTALE</span></div>
+<header><div class="brand"><h1>NTS-1 mkI LAB <em>r7</em></h1><span class="tag">M1.20 · PANNELLO P1.00</span><span class="tag warn">SPERIMENTALE</span></div>
 <nav><button data-tab="edit" class="on">Editor MIDI</button><button data-tab="lib">Librarian</button><button data-tab="inst">Installer USB</button></nav></header>
 
 <section id="conn" class="box"><div class="spread row"><div><p class="kicker">Connessione · accensione normale</p><p>Collega un solo NTS-1 prima serie. Usa Chrome o Edge e consenti MIDI con SysEx.</p></div><button id="cConnect" class="primary">Connetti MIDI</button></div>
@@ -53,12 +53,12 @@ footer{margin:30px 0 10px;border-top:1px solid var(--line);padding-top:14px}
 <section id="tab-lib" class="hidden">
 <div class="box"><div class="spread row"><div><h2>Unità logue</h2><p>OSC 16, MOD 16, DELAY 8, REVERB 8. Lettura e caricamento usano i comandi SysEx originali Korg.</p></div><div class="row"><button id="uScan" disabled>Leggi unità installate</button></div></div>
 <div class="grid4" id="uGrid"></div>
-<div class="row" style="margin-top:14px"><label>File unità (.ntkdigunit, .prlgunit, .mnlgxdunit)<input type="file" id="uFile" accept=".ntkdigunit,.prlgunit,.mnlgxdunit,.zip"></label></div>
-<p class="status" id="uInfo">Trascina un file unità nella pagina o su uno slot, oppure sceglilo qui sopra. Le unità per prologue e minilogue xd vanno bene. Per sostituire un’unità conserva prima l’originale.</p>
-<div class="row"><button id="uSend" disabled>Carica nello slot</button><button id="uExport" disabled>Esporta unità</button><button id="uClear" class="danger" disabled>Svuota slot</button></div>
+<div class="row" style="margin-top:14px"><label>File unità (.ntkdigunit, .prlgunit, .mnlgxdunit)<input type="file" multiple id="uFile" accept=".ntkdigunit,.prlgunit,.mnlgxdunit,.zip"></label></div>
+<p class="status" id="uInfo">Leggi le unità installate, poi trascina i file sugli slot liberi (anche più file insieme) e sposta le unità tra gli slot della stessa colonna. Le modifiche restano in arancione finché non premi Installa. Vanno bene anche le unità per prologue e minilogue xd.</p>
+<div class="row"><button id="uSend" class="primary" disabled>Installa nel NTS-1</button><button id="uUndo" disabled>Annulla modifiche</button><button id="uExport" disabled>Esporta unità</button><button id="uClear" class="danger" disabled>Svuota slot</button></div>
 <progress id="uProg" max="1" value="0"></progress></div>
 
-<div class="box"><div class="spread row"><div><h2>Preset · P01 – P32</h2><p>Serve il firmware LAB r6. Il backup copia i 32 slot esattamente come sono in memoria, con l’impronta delle unità usate.</p></div><div class="row"><button id="pRead" disabled>Leggi preset</button></div></div>
+<div class="box"><div class="spread row"><div><h2>Preset · P01 – P32</h2><p>Serve il firmware LAB r6 o successivo. Il backup copia i 32 slot esattamente come sono in memoria, con l’impronta delle unità usate.</p></div><div class="row"><button id="pRead" disabled>Leggi preset</button></div></div>
 <div class="slots presets" id="pGrid"></div>
 <p class="status" id="pInfo">Preset non letti.</p>
 <div class="row"><button id="pClear" class="danger" disabled>Svuota preset scelto</button></div></div>
@@ -76,7 +76,7 @@ footer{margin:30px 0 10px;border-top:1px solid var(--line);padding-top:14px}
 <div class="box"><p class="kicker">Installer USB · modalità update</p><p>Per installare tieni premuto OSC mentre colleghi il cavo USB e controlla che sul display compaia S.uPd. Questa sezione usa porte proprie e non invia nulla finché non lo chiedi.</p></div>
 <!--INSTALLER-->
 </section>
-<footer><span>NTS-1 mkI LAB r6 · firmware sperimentale non ufficiale per Korg NTS-1 digital kit prima serie. Non per mkII.</span><span>SysEx MK1 v1</span></footer>
+<footer><span>NTS-1 mkI LAB r7 · firmware sperimentale non ufficiale per Korg NTS-1 digital kit prima serie. Non per mkII.</span><span>SysEx MK1 v1</span></footer>
 </main>
 <script data-part="app" id="protocol">
 'use strict';
@@ -230,7 +230,7 @@ function labAsk(op,args,timeout=3000){return ask(MK1.lab(op,...args),a=>MK1.isLa
 function setUI(){const ok=!!out&&!busy;for(const id of ['eAll','uScan'])$(id).disabled=!ok||(id==='uScan'&&!device);
  $('pRead').disabled=!ok||!lab;$('bPresets').disabled=$('bFull').disabled=!ok||!lab;
  $('bRestoreP').disabled=!ok||!lab||!backup?.presets;$('bRestoreU').disabled=!ok||!device||!backup?.units?.length;
- const s=sel&&rows[sel.m]?.[sel.s];$('uSend').disabled=!ok||!device||!sel||!unitFile||unitFile.info.module.id!==sel.m;$('uExport').disabled=$('uClear').disabled=!ok||!device||!s||s.empty!==false;
+ const x=sel&&plan[sel.m]?.[sel.s],np=Object.keys(plan).length?pending().length:0;$('uSend').disabled=!ok||!device||!np;$('uUndo').disabled=busy||!np;$('uExport').disabled=!ok||!device||x?.type!=='dev';$('uClear').disabled=!ok||!x;
  $('pClear').disabled=!ok||!lab||pSel===null||presets[pSel]?.status!=='ok';}
 async function connect(){
  try{access=await navigator.requestMIDIAccess({sysex:true});}catch(e){$('cStatus').textContent='Accesso MIDI o SysEx negato: controlla le autorizzazioni della pagina.';return;}
@@ -243,8 +243,8 @@ async function pick(){
  inp.onmidimessage=rx;busy=true;setUI();
  try{const a=await ask([240,66,80,0,2,247],a=>!!MK1.identify(a,2));device=MK1.identify(a,2);ch=device.channel;$('cCh').value=ch;
   let t='NTS-1 mkI · sistema '+device.version+' · canale '+(ch+1);
-  try{const r=await labAsk(0,[],1200);lab={proto:r[8],rev:r[9]};t+=' · firmware LAB r'+lab.rev;$('cStatus').className='status ok';}
-  catch{t+=' · firmware LAB r6 non rilevato: il Librarian dei preset resta spento';$('cStatus').className='status warn';}
+  try{const r=await labAsk(0,[],1200);lab={proto:r[8],rev:r[9]};t+=' · firmware LAB r'+lab.rev+(lab.rev<7?' (per esportare le unità installa la r7)':'');$('cStatus').className='status ok';}
+  catch{t+=' · firmware LAB non rilevato: il Librarian dei preset resta spento';$('cStatus').className='status warn';}
   $('cStatus').textContent=t;}
  catch(e){$('cStatus').className='status bad';$('cStatus').textContent='NTS-1 mkI non identificato ('+e.message+'). Controlla porte e cavo.';}
  finally{busy=false;setUI();}}
@@ -287,61 +287,110 @@ function buildEditor(){
   a.append(bank);box.append(a);}
 }
 $('eAll').onclick=async()=>{for(const s of SECTIONS){for(const [kind,num] of [s.type,s.extra].filter(Boolean))cc(num,typeValue(state[num]??0,names(kind).length));for(const [,num] of s.knobs)cc(num,state[num]??64);await pause(5);}};
-/* ---------- Unità logue ---------- */
-const rows={};let sel=null,unitFile=null;
+/* ---------- Unità logue: come il Librarian Korg ----------
+   rows = what the synth has; plan = what you want. Files go only on free slots,
+   installed units can be moved within their column, removals are staged too.
+   "Installa nel NTS-1" applies everything: removals, moves (Korg swap 1Eh), uploads. */
+const rows={},plan={};let sel=null,dragFrom=null;
+const MOD=id=>MK1.MODULES.find(x=>x.id===id);
+function resetPlan(){for(const m of MK1.MODULES){plan[m.id]=[];for(let s=0;s<m.n;s++){const r=rows[m.id]?.[s];plan[m.id][s]=r&&r.empty!==true?{type:'dev',orig:s,name:r.error?'(non letto)':r.name}:null;}}}
+function pending(){const ops=[];for(const m of MK1.MODULES){const P=plan[m.id]||[];const kept=new Set(P.filter(x=>x?.type==='dev').map(x=>x.orig));
+  for(let s=0;s<m.n;s++){const r=rows[m.id]?.[s];if(r&&r.empty!==true&&!kept.has(s))ops.push({k:'del',m:m.id,s});}
+  P.forEach((x,s)=>{if(x?.type==='dev'&&x.orig!==s)ops.push({k:'move',m:m.id,s,from:x.orig});if(x?.type==='file')ops.push({k:'file',m:m.id,s,x});});}
+ return ops;}
 function renderUnits(){const g=$('uGrid');g.textContent='';
  for(const m of MK1.MODULES){const col=document.createElement('div');const h=document.createElement('h3');h.textContent=m.name;h.style.margin='6px 0';col.append(h);const list=document.createElement('div');list.className='slots';
-  for(let s=0;s<m.n;s++){const r=rows[m.id]?.[s];const b=document.createElement('button');b.className='slot'+(r?.empty?' empty':'')+(r?.error?' err':'')+(sel&&sel.m===m.id&&sel.s===s?' sel':'');
-   const n=document.createElement('b');n.textContent=String(s+1).padStart(2,'0');const t=document.createElement('span');t.textContent=r?(r.error?'Errore':r.empty?'Libero':r.name):'—';
-   b.append(n,t);b.onclick=()=>{sel={m:m.id,s};renderUnits();unitText();setUI();};dropZone(b,f=>takeUnitFile(f,{m:m.id,s}));list.append(b);}
+  const P=plan[m.id]||[],kept=new Set(P.filter(x=>x?.type==='dev').map(x=>x.orig));
+  for(let s=0;s<m.n;s++){const x=P[s],r=rows[m.id]?.[s],b=document.createElement('button');
+   const gone=!x&&r&&r.empty!==true&&!kept.has(s),moved=x?.type==='dev'&&x.orig!==s;
+   b.className='slot'+(!x&&!gone?' empty':'')+(x?.type==='file'||moved||gone?' pend':'')+(sel&&sel.m===m.id&&sel.s===s?' sel':'');
+   const n=document.createElement('b');n.textContent=String(s+1).padStart(2,'0');const t=document.createElement('span');const i=document.createElement('i');
+   if(!rows[m.id])t.textContent='—';else if(x?.type==='file'){t.textContent=x.info.name;i.textContent='nuova';}
+   else if(x){t.textContent=x.name;if(moved)i.textContent='da '+String(x.orig+1).padStart(2,'0');}
+   else if(gone){t.textContent=r.name||'(non letto)';i.textContent='da svuotare';}else t.textContent='Libero';
+   b.append(n,t,i);b.onclick=()=>{sel={m:m.id,s};renderUnits();unitText();setUI();};
+   b.draggable=!!x;b.addEventListener('dragstart',e=>{dragFrom={m:m.id,s};e.dataTransfer?.setData('text/plain','slot');});
+   b.addEventListener('dragover',e=>{if(dragFrom&&dragFrom.m===m.id){e.preventDefault();b.classList.add('drop');}});
+   b.addEventListener('drop',e=>{if(!dragFrom)return;e.preventDefault();e.stopPropagation();b.classList.remove('drop');moveSlot(dragFrom,{m:m.id,s});dragFrom=null;});
+   b.addEventListener('dragend',()=>{dragFrom=null;});
+   dropZone(b,f=>takeUnitFiles([f],{m:m.id,s}));list.append(b);}
   col.append(list);g.append(col);}
+ const n=pending().length;$('uSend').textContent=n?'Installa nel NTS-1 ('+n+')':'Installa nel NTS-1';
 }
-function unitText(){const r=sel&&rows[sel.m]?.[sel.s],m=sel&&MK1.MODULES.find(x=>x.id===sel.m);let t=sel?m.name+' '+(sel.s+1)+': '+(r?(r.error||(r.empty?'libero':r.name)):'non letto'):'Scegli uno slot.';
- if(unitFile)t+=' · file: '+unitFile.info.name+' ('+unitFile.info.module.name+' · '+MK1.PLATNAME[unitFile.info.platform]+' · '+unitFile.data.length+' byte)'+(sel&&unitFile.info.module.id!==sel.m?' · tipo diverso dallo slot':'');$('uInfo').textContent=t;}
-/* Slot status (19h) is only a quick look: an empty or unreadable answer, or a name
-   that does not look like one, is checked against the slot data itself (1Ah),
-   whose 1 KB header is the one the loader validates. */
+function moveSlot(a,b){if(a.m!==b.m||a.s===b.s||!plan[a.m])return;const P=plan[a.m];[P[a.s],P[b.s]]=[P[b.s],P[a.s]];sel=b;renderUnits();unitText();setUI();}
+function unitText(){if(!sel){$('uInfo').textContent='Trascina i file unità sugli slot liberi, sposta le unità tra gli slot della stessa colonna, poi premi Installa.';return;}
+ const x=plan[sel.m]?.[sel.s],r=rows[sel.m]?.[sel.s],m=MOD(sel.m);let t=m.name+' '+(sel.s+1)+': ';
+ if(!rows[sel.m])t+='non letto';else if(x?.type==='file')t+=x.info.name+' (da installare · '+MK1.PLATNAME[x.info.platform]+' · '+x.data.length+' byte)';
+ else if(x)t+=x.name+(x.orig!==sel.s?' (spostata da '+(x.orig+1)+')':'');else t+=r&&r.empty!==true?'da svuotare':'libero';$('uInfo').textContent=t;}
 async function readSlot(m,s){
  const st=MK1.slotStatus(await korgAsk(MK1.korg(ch,0x19,m,s),0x49),m,s);
  if(!st.unknown)return st;
- try{const d=await dump(m,s);if(!d.size)return {empty:true,name:''};return {empty:false,name:MK1.unitInfo(d.payload).name};}
+ try{const d=await unitData(m,s);if(!d.size)return {empty:true,name:''};return {empty:false,name:MK1.unitInfo(d.payload).name};}
  catch(e){log('Slot '+m+'/'+s+': '+e.message);return {empty:false,name:'(nome illeggibile)'};}
 }
 async function scanUnits(){busy=true;setUI();let n=0;$('uProg').max=48;
- try{for(const m of MK1.MODULES){rows[m.id]=[];for(let s=0;s<m.n;s++){let r;try{r={slot:s,...await readSlot(m.id,s)};}catch(e){r={slot:s,error:e.message};}rows[m.id][s]=r;$('uProg').value=++n;renderUnits();}}
-  $('uInfo').textContent='Inventario letto: 48 posizioni.';buildEditor();}
+ try{for(const m of MK1.MODULES){rows[m.id]=[];for(let s=0;s<m.n;s++){let r;try{r={slot:s,...await readSlot(m.id,s)};}catch(e){r={slot:s,error:e.message};}rows[m.id][s]=r;$('uProg').value=++n;}}
+  resetPlan();renderUnits();$('uInfo').textContent='Inventario letto: 48 posizioni.';buildEditor();}
  catch(e){$('uInfo').textContent='Lettura interrotta: '+e.message;}finally{busy=false;setUI();}}
 $('uScan').onclick=scanUnits;
-/* Automatic placement: a unit goes to its own column (OSC, MOD, DELAY, REVERB).
-   Dropped on a slot of that column it takes that slot, otherwise the selected slot
-   if it is in the right column, otherwise the first free slot. */
-async function takeUnitFile(f,target){
- unitFile=null;
- try{unitFile=await MK1.readUnitFile(f.name,await f.arrayBuffer());}catch(e){$('uInfo').textContent='File non valido: '+e.message;setUI();return;}
- const m=unitFile.info.module.id,list=rows[m]||[],col=MK1.MODULES.find(x=>x.id===m);let note='';
- if(target&&target.m===m)sel=target;
- else{if(target)note=' · rilasciata su '+MK1.MODULES.find(x=>x.id===target.m).name+', va in '+col.name;
-  if(!(sel&&sel.m===m)){const free=list.findIndex(r=>r&&r.empty===true);sel={m,s:free>=0?free:0};if(free<0)note+=list.length?' · nessuno slot libero: scegli quale sostituire':' · leggi le unità installate per trovare uno slot libero';}}
- renderUnits();unitText();if(note)$('uInfo').textContent+=note;setUI();
+/* Files: only on free slots of their own column. Dropped elsewhere: first free slot. */
+async function takeUnitFiles(files,target){
+ if(!rows[4]){$('uInfo').textContent='Prima premi «Leggi unità installate».';return;}
+ const notes=[];
+ for(const f of files){let u;try{u=await MK1.readUnitFile(f.name,await f.arrayBuffer());}catch(e){notes.push(f.name+': '+e.message);continue;}
+  const m=u.info.module.id,P=plan[m];let s=-1;
+  if(target&&target.m===m){if(P[target.s]){notes.push(u.info.name+': lo slot '+(target.s+1)+' è occupato, scegline uno libero');continue;}s=target.s;target=null;}
+  else{if(target)notes.push(u.info.name+' è un '+MOD(m).name+': va nella sua colonna');s=P.findIndex(x=>!x);}
+  if(s<0){notes.push(u.info.name+': nessuno slot '+MOD(m).name+' libero');continue;}
+  P[s]={type:'file',data:u.data,info:u.info};sel={m,s};}
+ renderUnits();unitText();if(notes.length)$('uInfo').textContent=notes.join(' · ');setUI();
 }
-$('uFile').onchange=()=>{const f=$('uFile').files[0];if(f)takeUnitFile(f);};
-function dropZone(el,onFile,hint){el.addEventListener('dragover',e=>{if([...(e.dataTransfer?.types||[])].includes('Files')){e.preventDefault();e.stopPropagation();el.classList.add('drop');}});
+$('uFile').multiple=true;$('uFile').onchange=()=>{const f=[...$('uFile').files];if(f.length)takeUnitFiles(f);$('uFile').value='';};
+function dropZone(el,onFile){el.addEventListener('dragover',e=>{if([...(e.dataTransfer?.types||[])].includes('Files')){e.preventDefault();e.stopPropagation();el.classList.add('drop');}});
  el.addEventListener('dragleave',()=>el.classList.remove('drop'));
- el.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();el.classList.remove('drop');const f=e.dataTransfer?.files?.[0];if(f&&!busy)onFile(f);});}
-dropZone($('tab-lib'),f=>/\.json$/i.test(f.name)?takeBackup(f):takeUnitFile(f));
-async function dump(m,s){let last;for(let t=0;t<3;t++){const a=await korgAsk(MK1.korg(ch,0x1a,m,s),0x4a,10000);try{return MK1.slotData(a,m,s);}catch(e){last=e;if(!/incompleta/.test(e.message))throw e;log('Dump '+m+'/'+s+' incompleto, nuovo tentativo');await pause(400);}}throw last;}
-async function upload(m,s,payload){const f=MK1.uploadFrame(ch,m,s,payload);log('Invio unità: '+f.length+' byte SysEx, payload '+payload.length+' byte, CRC '+MK1.crc32(payload).toString(16));await korgAsk(f,0x23,30000);const r=await readSlot(m,s);rows[m]=rows[m]||[];rows[m][s]={slot:s,...r};return r;}
-$('uSend').onclick=async()=>{const m=MK1.MODULES.find(x=>x.id===sel.m),r=rows[sel.m]?.[sel.s];
- if(!confirm('Caricare '+unitFile.info.name+' in '+m.name+' '+(sel.s+1)+(r&&r.empty===false?' al posto di '+r.name:'')+'? I preset che usano questo slot risponderanno WAIT.'))return;
- busy=true;setUI();$('uInfo').textContent='Invio in corso: non scollegare.';
- try{const n=await upload(sel.m,sel.s,unitFile.data);if(n.empty!==false||n.name!==unitFile.info.name)throw Error('lo slot ora contiene «'+(n.name||'niente')+'»');$('uInfo').textContent='Caricata: '+n.name+'.';}
- catch(e){$('uInfo').textContent='Caricamento non confermato: '+e.message;}finally{busy=false;renderUnits();buildEditor();setUI();}};
+ el.addEventListener('drop',e=>{const fs=[...(e.dataTransfer?.files||[])];if(!fs.length)return;e.preventDefault();e.stopPropagation();el.classList.remove('drop');if(!busy)onFile(fs[0],fs);});}
+dropZone($('tab-lib'),(f,all)=>/\.json$/i.test(f.name)?takeBackup(f):takeUnitFiles(all));
+/* Unit data: from LAB r7 the synth's own copy is read in 112-byte chunks through MK1
+   (Korg's 4Ah dump loses bytes on USB); older firmware falls back to 4Ah. */
+async function unitData(m,s){
+ if(lab&&lab.rev>=7){$('uProg').max=1;const a=await labAsk(0x10,[m,s]);if(a[7]===1)return {size:0,crc:0,payload:new Uint8Array(0)};if(a[7]!==0)throw Error(MK1.STATUS[a[7]]||'stato '+a[7]);
+  let len=0,crc=0;for(let i=0;i<5;i++){len+=a[10+i]*2**(7*i);crc+=a[15+i]*2**(7*i);}crc>>>=0;
+  const p=new Uint8Array(len);let off=0;
+  for(let c=0;off<len;c++){const r=await labAsk(0x11,[m,s,c&127,c>>7]);if(r[7]!==0||r[10]!==(c&127)||r[11]!==(c>>7))throw Error('lettura interrotta al blocco '+c);
+   const b=MK1.unpack(r.slice(12,-1));if(!b.length||off+b.length>len)throw Error('blocco '+c+' non valido');p.set(b,off);off+=b.length;$('uProg').value=off/len;}
+  if(MK1.crc32(p)!==crc)throw Error('CRC dei dati letti diverso');return {size:len,crc,payload:p,crcOk:true};}
+ let last;for(let t=0;t<3;t++){const a=await korgAsk(MK1.korg(ch,0x1a,m,s),0x4a,10000);try{return MK1.slotData(a,m,s);}catch(e){last=e;if(!/incompleta/.test(e.message))throw e;log('Dump '+m+'/'+s+' incompleto, nuovo tentativo');await pause(400);}}
+ throw Error(last.message+' · con il firmware LAB r7 la lettura delle unità è affidabile');
+}
+const dump=unitData;
+async function upload(m,s,payload){const f=MK1.uploadFrame(ch,m,s,payload);log('Invio unità: '+f.length+' byte SysEx, payload '+payload.length+' byte');await korgAsk(f,0x23,30000);const r=await readSlot(m,s);rows[m]=rows[m]||[];rows[m][s]={slot:s,...r};return r;}
+async function korgSwap(m,a,b){/* Korg 1Eh: ACK, or 2Fh when one side is empty; the result is checked by reading both slots */
+ await ask(MK1.korg(ch,0x1e,m,a,b),x=>MK1.isKorg(x,ch)&&x.length===8&&x[6]>=0x23&&x[6]<=0x2f,15000);}
+$('uSend').onclick=async()=>{
+ const ops=pending();if(!ops.length){$('uInfo').textContent='Nessuna modifica da installare.';return;}
+ const del=ops.filter(o=>o.k==='del').length,mov=ops.filter(o=>o.k==='move').length,add=ops.filter(o=>o.k==='file').length;
+ if(!confirm('Installare nel NTS-1: '+add+' unità nuove, '+mov+' spostamenti, '+del+' slot da svuotare? I preset che usano le unità toccate risponderanno WAIT.'))return;
+ busy=true;setUI();const fails=[];let done=0;$('uProg').max=ops.length;$('uProg').value=0;
+ try{for(const m of MK1.MODULES){const P=plan[m.id];if(!P)continue;
+   const cur=(rows[m.id]||[]).map((r,s)=>r&&r.empty!==true?s:null);const kept=new Set(P.filter(x=>x?.type==='dev').map(x=>x.orig));
+   for(let s=0;s<m.n;s++)if(cur[s]!==null&&!kept.has(cur[s])){$('uInfo').textContent='Svuoto '+m.name+' '+(s+1)+'…';try{await korgAsk(MK1.korg(ch,0x1b,m.id,s),0x23,10000);cur[s]=null;}catch(e){fails.push(m.name+' '+(s+1)+': '+e.message);}$('uProg').value=++done;}
+   for(let s=0;s<m.n;s++){const x=P[s];if(x?.type!=='dev')continue;const from=cur.indexOf(x.orig);if(from===s||from<0)continue;
+    $('uInfo').textContent='Sposto '+x.name+' in '+m.name+' '+(s+1)+'…';
+    try{await korgSwap(m.id,from,s);[cur[from],cur[s]]=[cur[s],cur[from]];}catch(e){fails.push(x.name+': '+e.message);}$('uProg').value=++done;}
+   for(let s=0;s<m.n;s++){const x=P[s];if(x?.type!=='file')continue;$('uInfo').textContent='Invio '+x.info.name+' in '+m.name+' '+(s+1)+': non scollegare…';
+    try{await korgAsk(MK1.uploadFrame(ch,m.id,s,x.data),0x23,30000);}catch(e){fails.push(x.info.name+': '+e.message);}$('uProg').value=++done;}}
+  $('uInfo').textContent='Verifica…';const expect={};for(const m of MK1.MODULES)expect[m.id]=(plan[m.id]||[]).map(x=>x?(x.type==='file'?x.info.name:x.name):null);
+  for(const m of MK1.MODULES){rows[m.id]=[];for(let s=0;s<m.n;s++){let r;try{r={slot:s,...await readSlot(m.id,s)};}catch(e){r={slot:s,error:e.message};}rows[m.id][s]=r;
+   const want=expect[m.id][s];if(want&&want!=='(non letto)'&&(r.empty!==false||r.name!==want))fails.push(m.name+' '+(s+1)+': atteso «'+want+'», trovato «'+(r.name||'vuoto')+'»');
+   if(!want&&r.empty===false)fails.push(m.name+' '+(s+1)+': doveva essere libero');}}
+  resetPlan();$('uInfo').textContent=fails.length?'Installazione incompleta: '+fails.join(' · '):'Installazione verificata: '+ops.length+' operazioni.';}
+ finally{busy=false;renderUnits();buildEditor();setUI();}};
+$('uUndo').onclick=()=>{resetPlan();renderUnits();unitText();setUI();};
 function save(name,blob){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),3000);}
-$('uExport').onclick=async()=>{busy=true;setUI();try{const d=await dump(sel.m,sel.s),x=MK1.split(d.payload),info=x.info;const base=info.name.replace(/[^\w.-]+/g,'_')||'unit';
+$('uExport').onclick=async()=>{const x0=plan[sel.m]?.[sel.s];busy=true;setUI();try{const d=await unitData(sel.m,x0.orig),x=MK1.split(d.payload),info=x.info;const base=info.name.replace(/[^\w.-]+/g,'_')||'unit';
  save(base+({1:'.prlgunit',2:'.mnlgxdunit',3:'.ntkdigunit'}[info.platform]),MK1.zip([[base+'/manifest.json',new TextEncoder().encode(x.manifest)],[base+'/payload.bin',x.code]]));$('uInfo').textContent='Esportata: '+info.name+' ('+d.size+' byte, CRC verificato).';}
  catch(e){$('uInfo').textContent='Esportazione non riuscita: '+e.message;}finally{busy=false;setUI();}};
-$('uClear').onclick=async()=>{const m=MK1.MODULES.find(x=>x.id===sel.m);if(!confirm('Svuotare '+m.name+' '+(sel.s+1)+'?'))return;busy=true;setUI();
- try{await korgAsk(MK1.korg(ch,0x1b,sel.m,sel.s),0x23,10000);rows[sel.m][sel.s]={slot:sel.s,...await readSlot(sel.m,sel.s)};$('uInfo').textContent='Slot svuotato.';}catch(e){$('uInfo').textContent='Operazione non confermata: '+e.message;}finally{busy=false;renderUnits();buildEditor();setUI();}};
+$('uClear').onclick=()=>{plan[sel.m][sel.s]=null;renderUnits();unitText();setUI();};
 /* ---------- Preset ---------- */
 const presets=new Array(32).fill(null);let pSel=null;
 function oscName(i){const b=TYPES.osc;return i<b.length?b[i]:'OSC utente '+(i-b.length+1);}
@@ -381,7 +430,7 @@ $('bRestoreP').onclick=async()=>{const clear=$('bEmpty').checked;if(!confirm('Sc
 $('bRestoreU').onclick=async()=>{const list=backup.units.filter(u=>u.bytes);if(!confirm('Caricare '+list.length+' unità del backup nelle loro posizioni? Le unità attuali in quelle posizioni vengono sostituite.'))return;
  busy=true;setUI();const p=$('bProg');p.max=list.length;p.value=0;let fail=[];
  try{for(const u of list){try{const n=await upload(u.module,u.slot,u.bytes);if(n.name!==u.name)throw Error('nome diverso');}catch(e){fail.push(u.name+': '+e.message);}p.value++;}
-  $('bInfo').textContent=fail.length?'Unità non confermate: '+fail.join('; '):'Unità ripristinate: '+list.length+'.';}finally{busy=false;renderUnits();buildEditor();setUI();}};
+  $('bInfo').textContent=fail.length?'Unità non confermate: '+fail.join('; '):'Unità ripristinate: '+list.length+'.';}finally{busy=false;resetPlan();renderUnits();buildEditor();setUI();}};
 $('lSave').onclick=()=>save('NTS1-mkI-registro-MIDI.txt',new Blob([fullLog],{type:'text/plain'}));
 buildEditor();renderUnits();renderPresets();setUI();
 })();

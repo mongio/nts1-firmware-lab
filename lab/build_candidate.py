@@ -21,7 +21,7 @@ def build(src,elf):
  out=bytearray(stock);end=START+len(blob);balance=(end+1)&~1
  assert balance+2<=0x5c000 and stock[START:balance+2]==b'\xff'*(balance+2-START)
  out[START:end]=blob
- hook=[(0x0337b0,0x080207a4,'preset_panel_create'),(0x033168,0x08033e08,'preset_panel_dispatch'),(0x033060,0x080328d8,'preset_panel_poll'),(0x02cbae,0x0802b718,'preset_usb_byte')]
+ hook=[(0x0337b0,0x080207a4,'preset_panel_create'),(0x033168,0x08033e08,'preset_panel_dispatch'),(0x033060,0x080328d8,'preset_panel_poll'),(0x02cbae,0x0802b718,'preset_usb_byte'),(0x02b7ca,0x080306dc,'preset_note_on'),(0x02b7c2,0x08030760,'preset_note_off'),(0x02dc42,0x080306dc,'preset_note_on'),(0x02dc58,0x08030760,'preset_note_off')]
  for off,orig,name in hook:
   assert stock[off:off+4]==branch(BASE+off,orig),f'Unexpected call {off:x}'
   out[off:off+4]=branch(BASE+off,sym[name])

@@ -20,11 +20,11 @@ src=Path('installer-base-r5b.html').read_text()
 inst=src[src.index('<p><a href="#usb">'):src.index('</html>')]
 inst=re.sub(r'MANIFEST=({.*?});','MANIFEST='+json.dumps(manifest,separators=(',',':'))+';',inst)
 rep=[
- ('Scarica VSB LAB 3 (facoltativo)','Scarica VSB r6 (facoltativo)'),
- ('NTS1-MkI-Presets-LAB3-r5-M120.vsb','NTS1-MkI-LAB-r6-M120.vsb'),
- ('Installa LAB 3 r5 · M1.20','Installa LAB r6 · M1.20'),
- ('INSTALLARE LAB 3 r5','INSTALLARE LAB r6'),
- ('NTS1-mkI-USB-r5b-log.txt','NTS1-mkI-USB-r6-log.txt'),
+ ('Scarica VSB LAB 3 (facoltativo)','Scarica VSB r7 (facoltativo)'),
+ ('NTS1-MkI-Presets-LAB3-r5-M120.vsb','NTS1-MkI-LAB-r7-M120.vsb'),
+ ('Installa LAB 3 r5 · M1.20','Installa LAB r7 · M1.20'),
+ ('INSTALLARE LAB 3 r5','INSTALLARE LAB r7'),
+ ('NTS1-mkI-USB-r5b-log.txt','NTS1-mkI-USB-r7-log.txt'),
  ('Il ripristino reale non è ancora collaudato.','Il ritorno al firmware Korg è provato in emulazione.'),
  ("L'installer non carica Logue o preset individuali.","Unità logue e preset si gestiscono nel Librarian, in accensione normale."),
 ]
@@ -35,12 +35,13 @@ inst=inst[:a]+'''<div class="card"><h2>Dopo l’installazione</h2>
 <p>Riavvia normalmente. Ferma l’arpeggiatore e rilascia le note.</p>
 <p><strong>LOAD</strong> · Doppio clic su OSC, scegli LP01–LP32 con TYPE e premi di nuovo OSC. Il display torna alla pagina aperta con i valori del preset.</p>
 <p><strong>SAVE</strong> · Doppio clic su FILTER, scegli SP01–SP32 con TYPE e premi di nuovo FILTER. EG annulla prima della conferma.</p>
-<p>I preset salvati con r4 e r5 restano validi. La r6 si riprende da un salvataggio interrotto e risponde al Librarian per il backup dei preset.</p>
+<p><strong>HOLD</strong> · Tieni premuto EG per quasi un secondo: compare HOLD e le note restano suonate anche quando lasci il tasto (con l’arpeggiatore fa da latch). Una nota nuova prende il posto di quella tenuta. Tieni premuto EG di nuovo: compare HOFF e le note si fermano. Per SAVE e LOAD esci prima da HOLD.</p>
+<p>I preset salvati con r4, r5 e r6 restano validi. Il firmware si riprende da un salvataggio interrotto e risponde al Librarian per il backup dei preset e la lettura delle unità.</p>
 <details><summary>Messaggi sul display</summary><p>SAVE e LOAD confermano. EMPT indica uno slot vuoto. NOTE segnala note attive o arpeggiatore. WAIT può indicare un’unità logue diversa da quella del salvataggio. P-xx identifica il parametro che il synth non ha confermato. L-IO e S-IO segnalano problemi di accesso alla memoria. L-CK e S-CK indicano dati estranei o non validi nella zona preset: in quel caso il firmware non scrive nulla.</p></details></div>
 '''+inst[b:]
 tpl=Path('editor-template.html').read_text()
 out=tpl.replace('<!--INSTALLER-->',inst)
-Path('NTS1-MkI-LAB-Editor-r6.html').write_text(out)
+Path('NTS1-MkI-LAB-Editor-r7.html').write_text(out)
 for tag in ['core','wire']:
  part=lambda text:text.split('<script id="'+tag+'">')[1].split('</script>')[0]
  assert part(out)==part(src)

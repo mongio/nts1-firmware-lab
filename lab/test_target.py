@@ -10,7 +10,7 @@ from build_candidate import build
 rom,sym=build('../main-120.vsb','target.elf')
 u=Uc(UC_ARCH_ARM,UC_MODE_THUMB|UC_MODE_MCLASS)
 u.mem_map(0x08000000,0x80000);u.mem_write(0x08000000,rom[256:]);u.mem_map(0x20000000,0x20000);u.mem_map(0xc0680000,0x100000);u.mem_map(0x42410000,0x1000);u.mem_map(0xc07f0000,0x1000);u.mem_map(0x40000000,0x1000)
-stop=0x08001000;reject_osc=False;usb_seen=[];usb_out=[];usb_accept=1;usb_room=190
+stop=0x08001000;reject_osc=False;usb_seen=[];usb_out=[];usb_accept=1;usb_room=190;notes=[];unit_ptr=0xc06e3000;unit_len=0;unit_slot=1
 flash=bytearray(b'\xff'*0x400000);events=[];display=[];timers=[];locked=True;minsp=0x20020000
 u.mem_write(0x2000ae88,struct.pack('<I',0x40));u.mem_write(0x2000b4b3,b'\x01');u.mem_write(0x20010534,struct.pack('<I',0x40000000))
 DSP={0x803911c,0x80392ec,0x8039350,0x80395c0,0x80396e0,0x80393b4,0x8039c8c,0x8039dfc,0x8039eb8,0x8039f7c,0x803a09c,0x8039860,0x8039998,0x80399e8,0x8039a64,0x8039b84,0x803a6c0,0x803a8e4,0x803a928,0x803a980,0x803abc4,0x803ac08,0x803ac4c,0x803ad68,0x803afac,0x803aff0,0x803b034,0x8030a94,0x80308a0,0x8030904,0x8030e04,0x802f60c,0x802f660,0x802f680,0x802f6ac}
@@ -19,7 +19,7 @@ def ret(v=0):
 def hook(u,a,size,_):
  global locked,minsp
  minsp=min(minsp,u.reg_read(UC_ARM_REG_SP))
- if a not in DSP|{0x80207a4,0x80273d0,0x8033e08,0x802e920,0x80328d8,0x8020e28,0x8020e6c,0x8026590,0x80265b4,0x80265f0,0x8026698,0x8020932,0x802cc18,0x8033bfc,0x8033b30,0x802b718,0x802caa0,0x802caac,0x802c748}:return
+ if a not in DSP|{0x80207a4,0x80273d0,0x8033e08,0x802e920,0x80328d8,0x8020e28,0x8020e6c,0x8026590,0x80265b4,0x80265f0,0x8026698,0x8020932,0x802cc18,0x8033bfc,0x8033b30,0x802b718,0x802caa0,0x802caac,0x802c748,0x80306dc,0x8030760,0x802a994,0x802aa6e,0x8029fd0,0x802a04c}:return
  r0,r1,r2,r3=[u.reg_read(r) for r in (UC_ARM_REG_R0,UC_ARM_REG_R1,UC_ARM_REG_R2,UC_ARM_REG_R3)]
  if a==0x80207a4:
   assert (r0,r1,r2,r3) in ((0x2000cef8,0x528,255,0x8032dc9),(0x2000ced8,0x548,255,0x8032dc9));events.append(('create',r0,r1));ret(0x2000d3e8);return
@@ -31,6 +31,11 @@ def hook(u,a,size,_):
   return  # run native display routine
  if a==0x802cc18:raise AssertionError('Unexpected MIDI feedback dispatch from recall')
  if a==0x802b718:usb_seen.append(r1&255);ret(usb_accept);return
+ if a==0x80306dc:notes.append(('on',r0,r1));ret();return
+ if a==0x8030760:notes.append(('off',r0));ret();return
+ if a==0x802a994:ret(unit_ptr if r0==unit_slot else 0);return
+ if a==0x802aa6e:ret(unit_len if r0==unit_slot else 0);return
+ if a in (0x8029fd0,0x802a04c):ret(0);return
  if a==0x802caa0:ret(1);return
  if a==0x802caac:ret(usb_room);return
  if a==0x802c748:
@@ -155,7 +160,7 @@ def unpack(b):
  return bytes(o)
 # Every byte reaches the stock parser; Korg frames are not taken.
 usb_seen.clear();korg=bytes([0xf0,0x42,0x30,0,1,0x57,0x19,4,0,0xf7]);usb(korg);assert bytes(usb_seen)==korg and reply()==b''
-r=None;usb(HDR+bytes([1,0,0xf7]));r=reply();assert r==HDR+bytes([0x41,0,0,1,6,32,112,0xf7]),r.hex()
+r=None;usb(HDR+bytes([1,0,0xf7]));r=reply();assert r==HDR+bytes([0x41,0,0,1,7,32,112,0xf7]),r.hex()
 # Backup slot 32 (saved earlier with a custom oscillator), clear, restore, compare.
 usb(HDR+bytes([1,1,31,0xf7]));r=reply();assert r[:9]==HDR+bytes([0x41,1,0,31]) and len(r)==138,r[:12].hex()
 rec=unpack(r[9:-1]);assert rec[:6]==b'NPS1\x1f\x01'
@@ -178,3 +183,32 @@ usb_room=190;assert reply()==HDR+bytes([0x41,3,0,31,0xf7]);assert len([e for e i
 # A byte refused by the stock parser is not taken either.
 usb_accept=0;usb(HDR+bytes([1,0,0xf7]));usb_accept=1;assert reply()==b''
 print('PASS r6: LOAD redraws the open page; MK1 SysEx info/backup/clear/restore through the real hooks, busy/menu gates, USB room wait')
+
+# ---- r7 ----
+# Unit image read through MK1 (Korg slot getters stubbed with an image in SDRAM)
+import zlib
+img=bytes((i*7+(i>>5))&255 for i in range(5252));u.mem_write(unit_ptr,img);unit_len=len(img)
+usb(HDR+bytes([1,0x10,4,1,0xf7]));r=reply();assert r[:10]==HDR+bytes([0x41,0x10,0,4,1]),r.hex()
+L=sum(r[10+i]<<(7*i) for i in range(5));C=sum(r[15+i]<<(7*i) for i in range(5));assert L==len(img) and C==zlib.crc32(img),(L,hex(C))
+back=b'';c=0
+while True:
+ usb(HDR+bytes([1,0x11,4,1,c&127,c>>7,0xf7]));r=reply()
+ if r[7]!=0:break
+ back+=unpack(r[12:-1]);c+=1
+assert back==img and c==(len(img)+111)//112
+usb(HDR+bytes([1,0x10,4,0,0xf7]));assert reply()[7]==1
+# EG long press: HOLD latches, a new note drops the old one, long press again releases
+def at(ms):u.mem_write(0x40000024,struct.pack('<I',ms*1000))
+def note_on(n,v=100):call('preset_note_on',n,v)
+def note_off(n):call('preset_note_off',n)
+notes.clear();note_on(60);note_off(60);assert notes==[('on',60,100),('off',60)]
+at(20000);button(2,1,20000);at(20300);call('preset_panel_poll');assert display[-1]!='HOLD'
+at(20800);call('preset_panel_poll');assert display[-1]=='HOLD';button(2,0,20900)
+notes.clear();note_on(62);note_off(62);assert notes==[('on',62,100)]
+note_on(65);note_off(65);assert notes==[('on',62,100),('on',65,100),('off',62)]
+note_on(65);assert notes[-2:]==[('off',65),('on',65,100)]; note_off(65)
+# short EG press does nothing
+before=len(display);button(2,1,22000);at(22200);call('preset_panel_poll');button(2,0,22250);assert display[-1]!='HOFF'
+notes.clear();button(2,1,23000);at(23750);call('preset_panel_poll');assert display[-1]=='HOFF' and notes==[('off',65)];button(2,0,23800)
+notes.clear();note_on(67);note_off(67);assert notes==[('on',67,100),('off',67)]
+print('PASS r7: unit image read via MK1 (exact bytes and CRC), EG long-press HOLD on/off, latched notes released on new note and on exit')

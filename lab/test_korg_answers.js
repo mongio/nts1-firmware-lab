@@ -1,6 +1,6 @@
 // Real answers of an NTS-1 M1.20 running LAB r6 (log of 30/12/2026): 49h status of OSC 1-2 and an empty slot.
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const h=fs.readFileSync('../web/NTS1-MkI-LAB-Editor-r6.html','utf8');
+const h=fs.readFileSync('../web/NTS1-MkI-LAB-Editor-r7.html','utf8');
 vm.runInThisContext(h.match(/<script data-part="app" id="protocol">([\s\S]*?)<\/script>/)[1].replace("'use strict';",''));
 const hex=s=>s.split(' ').map(x=>parseInt(x,16));
 const waves=hex('f0 42 30 00 01 57 49 04 00 00 00 04 02 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 01 00 77 61 76 00 65 73 00 00 00 00 00 00 00 00 00 00 06 00 00 00 00 f7');
