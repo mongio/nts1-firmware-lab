@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NTS-1 mkI LAB r7 • Editor, Librarian e installer USB</title>
+<title>NTS-1 mkI LAB r7.5 • Editor, Librarian e installer USB</title>
 <style>
 *{box-sizing:border-box}:root{color-scheme:dark;--bg:#101317;--line:#393f45;--panel:#1b2025;--ink:#f2f3ef;--soft:#aab7bf;--accent:#78efd2;--orange:#ffab69;--red:#ff7a6b;--font:ui-monospace,'SFMono-Regular',Consolas,monospace}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
@@ -38,7 +38,7 @@ details{margin-top:10px}summary{color:#8ed6ff;cursor:pointer}.hidden{display:non
 footer{margin:30px 0 10px;border-top:1px solid var(--line);padding-top:14px}
 #write:enabled{background:#8c3626}#writeStatus,#probeStatus{font-weight:bold}#portStatus{color:#ffd090;font-weight:600}#trace{max-height:250px}
 </style></head><body><main>
-<header><div class="brand"><h1>NTS-1 mkI LAB <em>r7</em></h1><span class="tag">M1.20 · PANNELLO P1.00</span><span class="tag warn">SPERIMENTALE</span></div>
+<header><div class="brand"><h1>NTS-1 mkI LAB <em>r7.5</em></h1><span class="tag">M1.20 · PANNELLO P1.00</span><span class="tag warn">SPERIMENTALE</span></div>
 <nav><button data-tab="edit" class="on">Editor MIDI</button><button data-tab="lib">Librarian</button><button data-tab="inst">Installer USB</button></nav></header>
 
 <section id="conn" class="box"><div class="spread row"><div><p class="kicker">Connessione · accensione normale</p><p>Collega un solo NTS-1 prima serie. Usa Chrome o Edge e consenti MIDI con SysEx.</p></div><button id="cConnect" class="primary">Connetti MIDI</button></div>
@@ -76,7 +76,7 @@ footer{margin:30px 0 10px;border-top:1px solid var(--line);padding-top:14px}
 <div class="box"><p class="kicker">Installer USB · modalità update</p><p>Per installare tieni premuto OSC mentre colleghi il cavo USB e controlla che sul display compaia S.uPd. Questa sezione usa porte proprie e non invia nulla finché non lo chiedi.</p></div>
 <!--INSTALLER-->
 </section>
-<footer><span>NTS-1 mkI LAB r7 · firmware sperimentale non ufficiale per Korg NTS-1 digital kit prima serie. Non per mkII.</span><span>SysEx MK1 v1</span></footer>
+<footer><span>NTS-1 mkI LAB r7.5 · firmware sperimentale non ufficiale per Korg NTS-1 digital kit prima serie. Non per mkII.</span><span>SysEx MK1 v1</span></footer>
 </main>
 <script data-part="app" id="protocol">
 'use strict';
@@ -215,6 +215,7 @@ var MK1={
 };
 </script>
 <script data-part="app" id="app">
+const FW_BUILD=5;
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
 for(const b of document.querySelectorAll('nav button[data-tab]'))b.onclick=()=>{for(const x of document.querySelectorAll('nav button'))x.classList.toggle('on',x===b);for(const t of ['edit','lib','inst'])$('tab-'+t).classList.toggle('hidden',t!==b.dataset.tab);$('conn').classList.toggle('hidden',b.dataset.tab==='inst');};
@@ -243,7 +244,7 @@ async function pick(){
  inp.onmidimessage=rx;busy=true;setUI();
  try{const a=await ask([240,66,80,0,2,247],a=>!!MK1.identify(a,2));device=MK1.identify(a,2);ch=device.channel;$('cCh').value=ch;
   let t='NTS-1 mkI · sistema '+device.version+' · canale '+(ch+1);
-  try{const r=await labAsk(0,[],1200);lab={proto:r[8],rev:r[9]};t+=' · firmware LAB r'+lab.rev+(lab.rev<7?' (per esportare le unità installa la r7)':'');$('cStatus').className='status ok';}
+  try{const r=await labAsk(0,[],1200);lab={proto:r[8],rev:r[9],build:r.length>13?r[12]:0};t+=' · firmware LAB r'+lab.rev+(lab.build?'.'+lab.build:'')+(lab.rev<7?' (per esportare le unità installa la r7)':'')+(lab.rev===7&&lab.build!==FW_BUILD?' · questo editor installa la r7.'+FW_BUILD:'');$('cStatus').className='status ok';}
   catch{t+=' · firmware LAB non rilevato: il Librarian dei preset resta spento';$('cStatus').className='status warn';}
   $('cStatus').textContent=t;}
  catch(e){$('cStatus').className='status bad';$('cStatus').textContent='NTS-1 mkI non identificato ('+e.message+'). Controlla porte e cavo.';}

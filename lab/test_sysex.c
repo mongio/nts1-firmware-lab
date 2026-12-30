@@ -33,7 +33,7 @@ int main(void){
  /* While a request is pending, the buffer is left alone. */
  uint8_t keep[SX_MAX];memcpy(keep,buf,sizeof buf);const uint8_t other2[]={0xf0,0x7d,0x4d,0x4b,0x31,0x01,0x01,0x05,0xf7};feed(other2,sizeof other2);assert(!memcmp(keep,buf,sizeof buf));
  unsigned r=sx_reply(buf,st.len,out,tmp,&ops);st.ready=SX_IDLE;
- const uint8_t info[]={0xf0,0x7d,0x4d,0x4b,0x31,0x41,0,0,1,7,32,112,0xf7};assert(r==sizeof info&&!memcmp(out,info,r));
+ const uint8_t info[]={0xf0,0x7d,0x4d,0x4b,0x31,0x41,0,0,1,7,32,112,SX_BUILD,0xf7};assert(r==sizeof info&&!memcmp(out,info,r));
  /* Overflow is dropped. */
  uint8_t big[200];memset(big,0,sizeof big);big[0]=0xf0;memcpy(big+1,"\x7d\x4d\x4b\x31\x01\x02",6);big[199]=0xf7;feed(big,sizeof big);assert(st.ready==SX_IDLE);
  /* Empty store */

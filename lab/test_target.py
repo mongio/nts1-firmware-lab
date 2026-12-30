@@ -161,7 +161,7 @@ def unpack(b):
  return bytes(o)
 # Every byte reaches the stock parser; Korg frames are not taken.
 usb_seen.clear();korg=bytes([0xf0,0x42,0x30,0,1,0x57,0x19,4,0,0xf7]);usb(korg);assert bytes(usb_seen)==korg and reply()==b''
-r=None;usb(HDR+bytes([1,0,0xf7]));r=reply();assert r==HDR+bytes([0x41,0,0,1,7,32,112,0xf7]),r.hex()
+r=None;usb(HDR+bytes([1,0,0xf7]));r=reply();assert r==HDR+bytes([0x41,0,0,1,7,32,112,5,0xf7]),r.hex()
 # Backup slot 32 (saved earlier with a custom oscillator), clear, restore, compare.
 usb(HDR+bytes([1,1,31,0xf7]));r=reply();assert r[:9]==HDR+bytes([0x41,1,0,31]) and len(r)==138,r[:12].hex()
 rec=unpack(r[9:-1]);assert rec[:6]==b'NPS1\x1f\x01'

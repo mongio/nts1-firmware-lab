@@ -5,7 +5,7 @@
 /* USB SysEx MK1 v1 (Preset LAB r6). Experimental manufacturer ID 7D.
  *   request  F0 7D 4D 4B 31 01 op args… F7
  *   reply    F0 7D 4D 4B 31 41 op status data… F7
- * op 00 INFO            -> data: proto, firmware revision, slots, record bytes
+ * op 00 INFO            -> data: proto, firmware revision, slots, record bytes, build
  * op 01 READ  slot      -> data: slot [+ record packed 7-bit, 128 bytes, when status OK]
  * op 02 WRITE slot rec  -> data: slot     (rec = 112-byte NPS1 record packed 7-bit)
  * op 03 CLEAR slot      -> data: slot
@@ -18,6 +18,7 @@
  * the stock parser first. */
 #define SX_PROTO 1
 #define SX_REVISION 7
+#define SX_BUILD 5      /* r7.5: shown by the editor, raise it on every firmware change */
 #define SX_MAX 144u   /* request bytes after F0, F7 excluded */
 #define SX_OUT 144u   /* reply bytes, F0..F7 included */
 #define SX_PACKED 128u

@@ -44,7 +44,7 @@ unsigned sx_reply(const uint8_t*req,unsigned len,uint8_t out[SX_OUT],uint8_t*rec
  if(len<6)return 0;
  for(unsigned i=0;i<sizeof prefix;i++)if(req[i]!=prefix[i])return 0;
  uint8_t op=req[5];const uint8_t*a=req+6;unsigned n=len-6;
- if(op==0){unsigned o=head(out,0,SX_OK);out[o++]=SX_PROTO;out[o++]=SX_REVISION;out[o++]=PS_SLOTS;out[o++]=PS_REC_BYTES;out[o++]=0xf7;return o;}
+ if(op==0){unsigned o=head(out,0,SX_OK);out[o++]=SX_PROTO;out[o++]=SX_REVISION;out[o++]=PS_SLOTS;out[o++]=PS_REC_BYTES;out[o++]=SX_BUILD;out[o++]=0xf7;return o;}
  if(op==0x10||op==0x11){
   static const uint8_t slots[5]={0,16,8,8,16};
   unsigned want=op==0x10?2:4;uint8_t m=n>0?a[0]:0,s=n>1?a[1]:0;

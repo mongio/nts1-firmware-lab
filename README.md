@@ -1,6 +1,6 @@
 # NTS-1 Firmware Lab · mkI
 
-**LAB r7 · preset interni, HOLD sull’inviluppo, backup via USB · editor unico (Editor MIDI, Librarian, Installer USB)**
+**LAB r7.5 · preset interni, HOLD sull’inviluppo, backup via USB · editor unico (Editor MIDI, Librarian, Installer USB)**
 
 Progetto indipendente per Korg NTS-1 digital kit di prima serie, con sistema M1.20 e pannello P1.00. Per il **mkII** usa il progetto separato [MTXT-1](https://github.com/mongio/nts1-mkii-firmware-lab).
 
@@ -49,7 +49,7 @@ Dopo un avvio normale, rilascia le note e ferma l’arpeggiatore.
 | r6 su hardware | Display dopo LOAD, preset, backup dei preset e caricamento delle unità confermati. Il dump Korg delle unità arriva tronco |
 | r7 in emulazione | Come la r6, più HOLD, lettura delle unità via MK1 e Librarian a modifiche in sospeso |
 | r6 in emulazione | Tutte le prove di `lab/verifica.sh` passate: memoria preset con interruzioni simulate, codice ARM della patch sul firmware Korg emulato, installazione e ritorno al Korg nel bootloader emulato, editor contro un NTS-1 simulato |
-| r7 su hardware | Da provare |
+| r7 su hardware | Provata il 30/12/2026: preset, display dopo LOAD, Librarian, esportazione e backup delle unità, HOLD |
 
 [Protocollo SysEx MK1](lab/sysex.h) · [Sorgenti e test](lab/) · [Sequenza di verifica](lab/verifica.sh)
 
