@@ -50,6 +50,7 @@ Dopo un avvio normale, rilascia le note e ferma l’arpeggiatore.
 | r7 in emulazione | Come la r6, più HOLD, lettura delle unità via MK1 e Librarian a modifiche in sospeso |
 | r6 in emulazione | Tutte le prove di `lab/verifica.sh` passate: memoria preset con interruzioni simulate, codice ARM della patch sul firmware Korg emulato, installazione e ritorno al Korg nel bootloader emulato, editor contro un NTS-1 simulato |
 | r7 su hardware | Provata il 30/12/2026: preset, display dopo LOAD, Librarian, esportazione e backup delle unità, HOLD |
+| r7.5 su hardware | Installata e provata il 30/12/2026 (SHA-256 `5094cf6f2f13…`): il synth risponde «firmware LAB r7.5», tutte le funzioni confermate |
 
 [Protocollo SysEx MK1](lab/sysex.h) · [Sorgenti e test](lab/) · [Sequenza di verifica](lab/verifica.sh)
 
