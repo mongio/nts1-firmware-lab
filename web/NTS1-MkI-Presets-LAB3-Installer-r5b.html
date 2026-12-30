@@ -1,0 +1,154 @@
+<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NTS-1 mkI • Preset LAB 3 · Installer r5b</title>
+<style>body{font:16px system-ui;color:#eee;background:#161b20;max-width:840px;margin:40px auto;padding:0 20px}h1{font-size:30px;letter-spacing:-.03em}.card{background:#242c33;border:1px solid #49535c;border-radius:12px;padding:22px;margin:14px 0}.warn{color:#ffd090}button,input{font:inherit;border:1px solid #65757e;border-radius:7px;background:#1a4951;color:#f8f8f8;padding:12px}button:disabled{opacity:.45}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}a{color:#8ed6ff}strong{color:#b4edb9}body{line-height:1.5}button,select,input{box-sizing:border-box;max-width:100%}select{font:inherit;background:#182125;color:#ecf2f4;border:1px solid #647581;padding:9px;border-radius:6px}button:enabled,summary{cursor:pointer}summary{color:#8ed6ff}h2{font-size:21px;margin-top:0}button:enabled:hover{background:#215e68}#write:enabled{background:#8c3626}#writeStatus,#probeStatus{font-weight:bold}pre:empty{display:none}.ports{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:15px}.ports select{display:block;width:100%;margin-top:5px}.ports label{min-width:0}#portStatus{color:#ffd090;font-weight:600}#portAdvice{font-size:15px}#midi{background:#216659}#trace{background:#171e23;border-radius:6px;padding:12px}</style>
+<h1>NTS-1 mkI · Preset LAB 3 · USB r5b</h1><p class="warn">BUILD SPERIMENTALE · Installer r5b · LAB 3 · profilo USB 1 KiB. Firmware r5 invariato. Controlla le porte con lo strumento in S.uPd. La scrittura è volontaria, mai automatica. Installazione e ripristino simulati. La r5 deve ancora essere provata sullo strumento. Un aggiornamento fallito può impedire il normale avvio.</p>
+<p><a href="#usb">Vai alle porte MIDI</a> · Puoi fare la verifica USB anche senza selezionare un file. Se carichi il VSB dopo la verifica, ripetila.</p><div class="card"><h2>Generazione offline</h2><p>Apri il vero file SYSTEM .vsb del <a href="https://www.korg.com/us/support/download/software/0/832/4458/" target="_blank" rel="noopener">Korg NTS-1 digital kit 1.20</a>, estratto dallo ZIP ufficiale. Esclusivamente prima serie; non mkII. Il file originale resta invariato. Il generatore non contiene il firmware Korg.</p>
+<input id="original" type="file" accept=".vsb"><p id="status">Attesa del file originale.</p><button id="generate" disabled>Scarica VSB LAB 3 (facoltativo)</button><pre id="details"></pre></div>
+<div class="card"><h2>Prova di richiamo · 32 preset</h2>
+<p>Avvia normalmente dopo l’aggiornamento. Ferma l’arpeggiatore e rilascia le note. Prova prima il preset già salvato con la r4.</p>
+<p><strong>LOAD</strong> · Doppio clic su OSC, scegli LP01–LP32 con TYPE e premi di nuovo OSC. Il suono cambia al rilascio. Il tempo corrente resta invariato.</p>
+<p><strong>SAVE</strong> · Doppio clic su FILTER, scegli SP01–SP32 con TYPE e premi di nuovo FILTER. Al rilascio il preset viene sovrascritto. EG annulla prima della conferma. Attendi la fine dell’operazione.</p>
+<p>Le conferme SAVE e LOAD durano un secondo. Per la prova cambia il timbro con la manopola A in OSC, richiama lo stesso slot e controlla che torni il suono salvato. Il formato dei banchi resta quello della r4.</p>
+<details><summary>Messaggi sul display</summary><p>EMPT indica uno slot vuoto. NOTE segnala note attive o arpeggiatore. WAIT può indicare un’unità Logue diversa o uno stato instabile. P-xx identifica il parametro che il synth non ha confermato. L-IO e S-IO segnalano problemi di accesso alla memoria. L-CK e S-CK indicano dati o valori non validi. In caso di errore annota codice e slot. Evita cancellazioni o salvataggi ripetuti.</p></details></div>
+<div class="card"><p>Il generatore convalida SHA-256 esatto del VSB originale, applica una patch limitata, controlla il checksum e SHA-256 finale. Non tenta aggiornamenti automatici. I pulsanti di installazione e ripristino sono disabilitati finché il controllo USB e la conferma non sono completati.</p></div>
+<script id="data">const MANIFEST={"sourceSha":"2b2aa6cc84d74edce38f017f74714a260ec0dd1f9b33b521fb4440a5ca5b4302","targetSha":"eaf6c473301c58f80a791b62ceb02ed551fada68d517b5264d611aad8fde723c","size":524544,"patches":[[209248,"JfCC/w=="],[209512,"JQ=="],[209514,"VQ=="],[211120,"JfD2+g=="],[360704,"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"]]};</script>
+<script id="core">
+async function digest(a){if(!globalThis.crypto?.subtle)throw Error('Web Crypto non disponibile: apri in Chrome o Edge');return [...new Uint8Array(await crypto.subtle.digest('SHA-256',a))].map(x=>x.toString(16).padStart(2,'0')).join('');}
+function sum16(a){let s=0;for(let i=256;i<a.length;i+=2)s=(s+a[i]+256*a[i+1])&65535;return s;}
+function from64(s){return Uint8Array.from(atob(s),x=>x.charCodeAt(0));}
+async function generate(input){
+ if(!(input instanceof Uint8Array)||input.length!==MANIFEST.size||await digest(input)!==MANIFEST.sourceSha||sum16(input)!==0)throw Error('Serve il file originale Korg 1.20 esatto; nessuna modifica applicata.');
+ const out=input.slice();
+ for(const [at,b64] of MANIFEST.patches){const bytes=from64(b64);if(at<256||at+bytes.length>out.length)throw Error('Patch non valida');out.set(bytes,at);}
+ if(sum16(out)!==0||await digest(out)!==MANIFEST.targetSha)throw Error('Verifica finale fallita: nessun file generato');
+ return out;
+}
+</script>
+<script>
+let input=null,ready=null;
+const el=id=>document.getElementById(id);
+el('original').onchange=async()=>{el('generate').disabled=true;input=null;ready=null;try{const f=el('original').files[0];if(!f)return;input=new Uint8Array(await f.arrayBuffer());el('status').textContent='Verifico…';ready=await generate(input);el('status').textContent='VSB originale M1.20 autentico. Patch verificata.';el('details').textContent='SHA-256 originale: '+MANIFEST.sourceSha+'\nSHA-256 LAB: '+MANIFEST.targetSha+'\nChecksum 16 bit: 0';el('generate').disabled=false;}catch(e){el('status').textContent=e.message;el('details').textContent='';}};
+el('generate').onclick=()=>{if(!ready)return;const u=URL.createObjectURL(new Blob([ready],{type:'application/octet-stream'}));let a=document.createElement('a');a.href=u;a.download='NTS1-MkI-Presets-LAB3-r5-M120.vsb';a.click();setTimeout(()=>URL.revokeObjectURL(u),2000);};
+</script><div class="card"><h2 id="usb">Modalità update · USB</h2>
+<p>Collega <strong>un solo NTS-1 prima serie</strong> al computer tenendo premuto OSC durante l'accensione. Chiudi Korg Librarian, DAW e altre applicazioni MIDI. In Chrome/Edge consenti SysEx. Attendi DONE sul display prima di riavviare. Non scollegare durante la scrittura. Se hai unità Logue che vuoi conservare, fanne prima una copia.</p>
+<button id="midi">Abilita MIDI / aggiorna porte</button>
+<p role="status" id="portStatus">MIDI da abilitare</p><p id="portAdvice">Il rilevamento elenca tutte le porte visibili al browser e non invia messaggi. Seleziona unicamente quelle dello strumento in aggiornamento.</p>
+<div class="ports"><label>Ingresso MIDI<select id="rx"><option value="">In attesa</option></select></label><label>Uscita MIDI<select id="tx"><option value="">In attesa</option></select></label></div>
+<p><button id="probe" disabled>Verifica USB (sola lettura)</button> <span id="probeStatus">Attesa</span></p>
+<p><label>Operazione <select id="route"><option value="">Seleziona…</option><option value="lab">Installa LAB 3 r5 · M1.20</option><option value="stock">Ripristina Korg originale 1.20</option></select></label></p>
+<label><input id="consent" type="checkbox" disabled> Ho verificato il modello, sono autorizzato a procedere e accetto i rischi di una build sperimentale.</label>
+<p><button id="write" disabled>Scrivi firmware…</button></p><progress id="progress" max="512" value="0" style="width:100%"></progress><p id="writeStatus">Nessun dato inviato.</p>
+<pre id="trace" style="max-height:250px;overflow:auto"></pre><button id="logExport">Esporta log USB</button>
+<p class="warn">Se il trasferimento fallisce dopo l'inizio, non spegnere né ritentare automaticamente: conserva il log e verifica il display. Il ripristino reale non è ancora collaudato. Non utilizzare sul mkII. L'installer non carica Logue o preset individuali.</p></div>
+<script id="wire">
+const HDR=[240,66,35,0,1,87], pkt=(...v)=>Uint8Array.from([...HDR,...v,247]), eq=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+const u28=x=>[21,14,7,0].map(n=>(x>>>n)&127);
+function frame(data,i){
+ if(data.length!==1024||i<0||i>511)throw Error('Blocco non valido');
+ if(data.every(x=>x===data[0]))return pkt(8,...u28(i),data[0]>>>4,data[0]&15);
+ const body=[];for(let j=0;j<data.length;j+=7){let q=data.subarray(j,j+7);body.push(q.reduce((m,x,k)=>m|((x>>>7)<<k),0),...q.map(x=>x&127));}
+ return pkt(6,...u28(i),...body,body.reduce((m,x)=>(m+x)&127,0));
+}
+function verifyFrame(f,i,data){
+ if(!HDR.every((v,k)=>f[k]===v)||f.at(-1)!==247||f.slice(1,-1).some(x=>x>=128)||i!==f.slice(7,11).reduce((a,v)=>128*a+v,0))throw Error('Intestazione blocco errata');
+ if(f[6]===8){if(f.length!==14||!data.every(x=>x===16*f[11]+f[12]))throw Error('Fill non valido');return;}
+ if(f[6]!==6||f.length!==1184)throw Error('Lunghezza blocco errata');
+ let sum=0,mask=0,n=0;
+ for(let j=11;j<f.length-2;j++){let v=f[j];sum+=v;if((j-11)%8===0){mask=v;continue;}if(v+128*(mask&1)!==data[n++])throw Error('Decodifica blocco errata');mask>>>=1;}
+ if(n!==1024||(sum&127)!==f.at(-2))throw Error('Checksum blocco errato');
+}
+const initFrame=()=>pkt(4,0,0,...u28(0),...u28(524288),0x41,20,...u28(1024));
+const expectedProgress=[4,8,12,16,32,64,96];
+function checkProgress(b,index){return b.length===12&&HDR.every((v,i)=>b[i]===v)&&b[6]===19&&b[7]*128+b[8]===expectedProgress[index]&&b[9]*128+b[10]===128&&b[11]===247;}
+</script>
+<script>
+let io=null,verified=null,busy=false,writing=false,locked=false,active=null,pending=null,fatal='',rawLog='';
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+function log(s){rawLog+=new Date().toLocaleTimeString()+' '+s+'\n';el('trace').textContent=rawLog.slice(-24000);el('trace').scrollTop=el('trace').scrollHeight;}
+const hex=a=>Array.from(a,x=>x.toString(16).padStart(2,'0')).join(' ');
+function group(isIn){return io?[...(isIn?io.inputs:io.outputs).values()].filter(p=>p.state==='connected'):[];}
+const labelPort=p=>[p.name||'Porta senza nome',p.manufacturer].filter(Boolean).join(' · ');
+const nts=p=>/nts[\s_\-‐‑–]*1(?!\d)/i.test(labelPort(p))&&!/mk[\s_-]*(?:ii|2)/i.test(labelPort(p));
+function pair(){
+ const r=group(true).find(p=>p.id===el('rx').value),t=group(false).find(p=>p.id===el('tx').value);
+ return r&&t?{r,t}:null;
+}
+function samePair(p){const q=pair();return p&&q&&q.r===p.r&&q.t===p.t;}
+function revoke(){verified=null;el('consent').checked=false;el('probeStatus').textContent='Verifica USB richiesta.';}
+function ui(){let p=pair(),ok=!busy&&!locked&&!!ready&&!!p&&samePair(verified)&&!!el('route').value;el('midi').disabled=busy||locked;el('rx').disabled=el('tx').disabled=busy||locked;el('probe').disabled=busy||locked||!p;el('original').disabled=busy||locked;el('generate').disabled=!ready||busy||locked;el('route').disabled=busy||locked;el('consent').disabled=!ok;el('write').disabled=!ok||!el('consent').checked;}
+function advise(){
+ const n=group(true).length,m=group(false).length;
+ el('portStatus').textContent='MIDI SysEx attivo · '+n+' ingressi · '+m+' uscite';
+ el('portAdvice').textContent=!n||!m?'Manca almeno una direzione MIDI. Se il display indica S.uPd, chiudi gli altri programmi MIDI e verifica se il Korg compare in Studio MIDI sul Mac. Poi aggiorna le porte.': pair()?'Controlla che entrambe le porte appartengano al mkI in S.uPd. Premi Verifica USB.':'Scegli solo le porte del mkI in S.uPd. Se i nomi sono ambigui, esporta il log prima di procedere.';
+}
+function refresh(){
+ revoke();
+ for(const id of ['rx','tx']){
+  const sel=el(id),old=sel.value,ports=group(id==='rx'),matches=ports.filter(nts);
+  sel.textContent='';
+  const blank=document.createElement('option');blank.value='';blank.textContent=ports.length?'Seleziona…':'Nessuna porta';sel.append(blank);
+  ports.forEach((p,i)=>{const o=document.createElement('option');o.value=p.id;o.textContent=(i+1)+' · '+labelPort(p);sel.append(o);});
+  sel.value=old&&ports.some(p=>p.id===old)?old:matches.length===1?matches[0].id:'';
+  log((id==='rx'?'IN':'OUT')+' MIDI ('+ports.length+') '+ports.map((p,i)=>(i+1)+' '+labelPort(p)).join(' | '));
+ }
+ advise();ui();
+}
+function changed(ev){
+ if(active&&(!samePair(active)||(ev?.port?.state==='disconnected'&&[active.r,active.t].includes(ev.port)))){
+  fatal='Connessione USB cambiata';pending?.reject(Error(fatal));
+ }
+ if(busy||locked)return;
+ if(verified&&samePair(verified)&&ev?.port?.state==='connected'&&[verified.r,verified.t].includes(ev.port))return;
+ refresh();
+}
+el('midi').onclick=async()=>{
+ if(busy||locked)return;
+ busy=true;revoke();ui();
+ if(io)io.onstatechange=null;
+ io=null;
+ for(const id of ['rx','tx'])el(id).textContent='';
+ el('portStatus').textContent='Richiesta di accesso MIDI e SysEx in corso…';
+ el('portAdvice').textContent='Se Chrome chiede il permesso MIDI, consenti anche SysEx.';
+ try{
+  if(!navigator.requestMIDIAccess)throw Error('Web MIDI non disponibile. Scarica il file e aprilo direttamente in Chrome o Edge sul computer.');
+  const access=await navigator.requestMIDIAccess({sysex:true});
+  if(access.sysexEnabled!==true)throw Error('SysEx negato. Consenti MIDI con SysEx nelle autorizzazioni della pagina e riaprila.');
+  io=access;io.onstatechange=changed;log('Accesso MIDI e SysEx consentito');refresh();
+ }catch(e){
+  const msg=e.name==='NotAllowedError'||e.name==='SecurityError'?'Accesso MIDI o SysEx bloccato. Controlla le autorizzazioni di Chrome per questa pagina.':e.message;
+  el('portStatus').textContent=msg;el('portAdvice').textContent='';el('probeStatus').textContent='Nessuna scrittura.';log((e.name||'Errore')+' '+msg+' '+e.message);
+ }finally{busy=false;ui();}
+};
+el('rx').onchange=el('tx').onchange=()=>{revoke();if(io)advise();ui();};el('route').onchange=()=>{el('consent').checked=false;ui();};el('consent').onchange=ui;
+const oldChange=el('original').onchange;el('original').onchange=async()=>{revoke();ui();await oldChange();ui();};
+function guard(p){if(fatal)throw Error(fatal);if(!samePair(p))throw Error('Coppia USB cambiata');}
+function receive(ev){const b=Uint8Array.from(ev.data);if(!writing)log('IN RAW '+hex(b));if(!HDR.every((v,i)=>b[i]===v))return;if(!pending){fatal='Risposta fuori sequenza';return;}try{if(b.length<8||b.length>16||b.at(-1)!==247||b.slice(1,-1).some(x=>x>127))throw Error('Risposta non valida');if(b[6]===5&&b[7]!==0)throw Error('Errore bootloader '+b[7]);if(pending.accept(b))pending.resolve(b);}catch(e){pending.reject(e);}}
+async function connect(p){log('Coppia scelta · IN '+labelPort(p.r)+' / OUT '+labelPort(p.t));active=p;fatal='';await Promise.all([p.r.open(),p.t.open()]);guard(p);p.r.addEventListener('midimessage',receive);}
+function disconnect(){if(active)active.r.removeEventListener('midimessage',receive);pending=null;active=null;}
+function exchange(p,msg,title,accept,timeout=5000,verbose=true){guard(p);return new Promise((resolve,reject)=>{let timer;function done(err,b){clearTimeout(timer);pending=null;if(err)reject(err);else resolve(b);}
+ timer=setTimeout(()=>done(Error('Timeout '+title)),timeout);pending={accept:typeof accept==='function'?accept:b=>{if(!eq(b,accept))throw Error('Risposta inattesa '+title+' — attesa '+hex(accept)+'; ricevuta '+hex(b));return true;},resolve:b=>done(null,b),reject:e=>done(e)};
+ try{if(verbose)log('OUT '+hex(msg));p.t.send(msg);}catch(e){done(e);}});}
+async function identifyBoot(p){let b=await exchange(p,pkt(16,0),'modello',pkt(17,0));log('IN '+hex(b));b=await exchange(p,pkt(2,0),'versione',pkt(3,1,20));log('IN '+hex(b));b=await exchange(p,pkt(0),'parametri',pkt(1,1,0,0,8,0,2));log('IN '+hex(b));guard(p);}
+el('probe').onclick=async()=>{const p=pair();if(!p||busy||locked)return;revoke();busy=true;ui();try{await connect(p);await identifyBoot(p);verified=p;el('probeStatus').textContent='NTS-1 mkI 1.20 – profilo update verificato (1 KiB, flag 02).';}catch(e){log(e.message);el('probeStatus').textContent=e.message+' – nessuna scrittura.';}finally{disconnect();busy=false;if(!samePair(p))refresh();ui();}};
+el('logExport').onclick=()=>{const url=URL.createObjectURL(new Blob([rawLog],{type:'text/plain'}));const a=document.createElement('a');a.href=url;a.download='NTS1-mkI-USB-r5b-log.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);};
+window.addEventListener('beforeunload',e=>{if(writing){e.preventDefault();e.returnValue='';}});
+el('write').onclick=async()=>{const p=pair();if(busy||locked||!ready||!samePair(verified)||!el('consent').checked)return;
+ const target=el('route').value;if(!['lab','stock'].includes(target))return;
+ if(!confirm((target==='lab'?'INSTALLARE LAB 3 r5':'RIPRISTINARE Korg 1.20')+'? Build sperimentale. Non spegnere durante la scrittura.'))return;
+ const bytes=target==='lab'?ready:input;busy=true;ui();el('consent').checked=false;
+ let wake=null;try{
+  const verifiedBytes=target==='lab'?await generate(input):input;
+  if(!eq(bytes,verifiedBytes)||await digest(bytes)!==(target==='lab'?MANIFEST.targetSha:MANIFEST.sourceSha)||sum16(bytes)!==0)throw Error('Immagine cambiata');
+  const frames=[];for(let i=0;i<512;i++){const b=bytes.subarray(256+i*1024,256+(i+1)*1024),f=frame(b,i);verifyFrame(f,i,b);frames.push(f);}
+  await connect(p);await identifyBoot(p);if(document.hidden)throw Error('Riporta questa scheda in primo piano');
+  if(navigator.wakeLock)try{wake=await navigator.wakeLock.request('screen')}catch{}
+  guard(p);locked=writing=true;el('writeStatus').textContent='Invio firmware: non spegnere';el('progress').value=0;
+  await exchange(p,initFrame(),'inizializzazione',pkt(5,0,0),8000);await pause(20);const ack=pkt(5,0);
+  for(let i=0;i<511;i++){await exchange(p,frames[i],'blocco '+(i+1),ack,6000,false);el('progress').value=i+1;if((i+1)%64===0)log('Blocchi '+(i+1)+'/512');await pause(5);}
+  let j=0;
+  await exchange(p,frames[511],'scrittura flash',b=>{log('IN FINALE '+hex(b));if(b[6]===19){if(!checkProgress(b,j))throw Error('Avanzamento inatteso');j++;log('FLASH '+hex(b));el('progress').value=512;el('writeStatus').textContent='Scrittura flash in corso: non spegnere';return false;}if(!eq(b,ack))throw Error('Conferma finale inattesa: '+hex(b));return true;},180000,false);
+  writing=false;el('progress').value=512;log('ACK finale 05 00; avanzamenti flash ricevuti '+j+'/'+expectedProgress.length);el('writeStatus').textContent=j===expectedProgress.length?'Bootloader ha confermato. Attendi DONE sul display prima di riavviare.':'ACK ricevuto, report flash incompleto. ATTENDI DONE sul display prima di riavviare. Nessuna conferma di scrittura completa dal browser.';
+ }catch(e){log(e.message);el('writeStatus').textContent=locked?'Esito non confermato: '+e.message+'; non scollegare o riprovare automaticamente.':'Nessuna scrittura avviata: '+e.message;}
+ finally{disconnect();if(wake)wake.release().catch(()=>{});busy=false;revoke();ui();}
+};
+ui();
+</script></html>

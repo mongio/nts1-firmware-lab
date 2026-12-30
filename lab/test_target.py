@@ -1,0 +1,125 @@
+"""Full patched main/stock routines in Cortex-M4 emulator. Hardware, DSP and RTOS are mocked.
+Checks no writes outside proposed two sectors, no writes on boot, panel gestures,
+stock getter/setter routes, flash transaction, stack bound and rejection paths."""
+from pathlib import Path
+from elftools.elf.elffile import ELFFile
+from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS, UC_HOOK_CODE
+from unicorn.arm_const import *
+import struct
+from build_candidate import build
+rom,sym=build('../main-120.vsb','target.elf')
+u=Uc(UC_ARCH_ARM,UC_MODE_THUMB|UC_MODE_MCLASS)
+u.mem_map(0x08000000,0x80000);u.mem_write(0x08000000,rom[256:]);u.mem_map(0x20000000,0x20000);u.mem_map(0xc0680000,0x100000);u.mem_map(0x42410000,0x1000);u.mem_map(0x40000000,0x1000)
+stop=0x08001000;reject_osc=False
+flash=bytearray(b'\xff'*0x400000);events=[];display=[];timers=[];locked=True;minsp=0x20020000
+u.mem_write(0x2000ae88,struct.pack('<I',0x40));u.mem_write(0x2000b4b3,b'\x01');u.mem_write(0x20010534,struct.pack('<I',0x40000000))
+DSP={0x803911c,0x80392ec,0x8039350,0x80395c0,0x80396e0,0x80393b4,0x8039c8c,0x8039dfc,0x8039eb8,0x8039f7c,0x803a09c,0x8039860,0x8039998,0x80399e8,0x8039a64,0x8039b84,0x803a6c0,0x803a8e4,0x803a928,0x803a980,0x803abc4,0x803ac08,0x803ac4c,0x803ad68,0x803afac,0x803aff0,0x803b034,0x8030a94,0x80308a0,0x8030904,0x8030e04,0x802f60c,0x802f660,0x802f680,0x802f6ac}
+def ret(v=0):
+ u.reg_write(UC_ARM_REG_R0,v&0xffffffff);u.reg_write(UC_ARM_REG_PC,u.reg_read(UC_ARM_REG_LR))
+def hook(u,a,size,_):
+ global locked,minsp
+ minsp=min(minsp,u.reg_read(UC_ARM_REG_SP))
+ if a not in DSP|{0x80207a4,0x80273d0,0x8033e08,0x802e920,0x80328d8,0x8020e28,0x8020e6c,0x8026590,0x80265b4,0x80265f0,0x8026698,0x8020932,0x802cc18,0x8033bfc,0x8033b30}:return
+ r0,r1,r2,r3=[u.reg_read(r) for r in (UC_ARM_REG_R0,UC_ARM_REG_R1,UC_ARM_REG_R2,UC_ARM_REG_R3)]
+ if a==0x80207a4:
+  assert (r0,r1,r2,r3) in ((0x2000cef8,0x528,255,0x8032dc9),(0x2000ced8,0x548,255,0x8032dc9));events.append(('create',r0,r1));ret(0x2000d3e8);return
+ if a==0x80273d0:ret(3);return
+ if a==0x8033e08:events.append(('stock',bytes(u.mem_read(r0,3))));ret();return
+ if a==0x802e920:
+  display.append(bytes(u.mem_read(r0,r1)).decode('ascii','replace'))
+  timers.append(r3)
+  return  # run native display routine
+ if a==0x802cc18:raise AssertionError('Unexpected MIDI feedback dispatch from recall')
+ if a in DSP:
+  if a==0x803911c and reject_osc:ret(65535);return
+  ret(r0);return
+ if a==0x8026590:
+  assert r0==0x200104f0 and r3<=16 and 0x30000<=r1 and r1+r3<=0x32000
+  u.mem_write(r2,bytes(flash[r1:r1+r3]))
+ elif a==0x80265b4:
+  assert not locked and r0==0x200104f0 and r3<=16 and 0x30000<=r1 and r1+r3<=0x32000
+  data=u.mem_read(r2,r3);assert all((x&y)==y for x,y in zip(flash[r1:r1+r3],data));flash[r1:r1+r3]=data;events.append(('write',r1,r3))
+ elif a==0x80265f0:
+  assert not locked and r0==0x200104f0 and r1 in (0x30000,0x31000)
+  flash[r1:r1+4096]=b'\xff'*4096;events.append(('erase',r1,4096))
+ elif a==0x8026698:
+  assert r0==0x200104f0 and r1 in (3,8);locked=r1==8;events.append(('protect',r1))
+ ret()
+u.hook_add(UC_HOOK_CODE,hook)
+def call(fn,*args,stack=0x2000d23c):
+ a=sym[fn] if isinstance(fn,str) else fn
+ for r,v in zip([UC_ARM_REG_R0,UC_ARM_REG_R1,UC_ARM_REG_R2,UC_ARM_REG_R3],args):u.reg_write(r,v)
+ u.reg_write(UC_ARM_REG_SP,stack);u.reg_write(UC_ARM_REG_LR,stop|1)
+ u.emu_start(a|1,stop,count=8000000);assert u.reg_read(UC_ARM_REG_PC)==stop,(fn,hex(u.reg_read(UC_ARM_REG_PC)))
+ return u.reg_read(UC_ARM_REG_R0)
+def button(k,down,ms):
+ u.mem_write(0x40000024,struct.pack('<I',ms*1000));u.mem_write(0x20001000,bytes([0xc0,k,down]));call('preset_panel_dispatch',0x20001000)
+def click(k,t):button(k,1,t);button(k,0,t+60)
+def type_turn(delta):
+ u.mem_write(0x20001000,bytes([0xc1,0,delta&127]));call('preset_panel_dispatch',0x20001000)
+def initialize():
+ u.mem_write(0x2000d200,b'\0'*4)
+ call('preset_panel_create',0x2000ced8,0x548,255,0x8032dc9,stack=0x2001d000)
+u.mem_write(0x2000842a,b'\x01');initialize();assert events[-1]==('create',0x2000ced8,0x548);assert u.mem_read(0x2000ced8,4)==b'\0'*4;u.mem_write(0x2000842a,b'\0');initialize();assert events[-1]==('create',0x2000cef8,0x528);assert not any(e[0] in ('write','erase') for e in events)
+# Stock selectors all zero, direct values hold 54 for cutoff, 111 shape, 123 tempo.
+u.mem_write(0x2000b9ce,struct.pack('<H',54));u.mem_write(0x2000b992,struct.pack('<H',111));u.mem_write(0x2000bd0c,struct.pack('<H',123))
+click(1,100);click(1,300);assert display[-1]=='SP01';type_turn(31);assert display[-1]=='SP32'
+button(1,1,500);call('preset_panel_poll');assert not any(x[0]=='erase' for x in events)
+button(1,0,560);assert display[-1]=='BUSY'
+def expire(ms):
+ assert timers[-1]==ms
+ base=0x2000b62c
+ assert u.mem_read(base+0x132,1)[0]==1
+ assert int.from_bytes(u.mem_read(base+0x178,4),'little')==ms
+ now=int.from_bytes(u.mem_read(0x40000024,4),'little')
+ u.mem_write(base,struct.pack('<I',now))
+ for tick in (ms-50,ms+5):
+  u.mem_write(0x40000024,struct.pack('<I',now+tick*1000));call(0x802e5d4,0)
+  assert u.mem_read(base+0x132,1)[0]==int(tick<ms)
+ assert not any(u.mem_read(0x2000ced8+i,1)[0] for i in [15,17,18])
+def control():
+ before=len(events);type_turn(1);assert events[before:]==[('stock',bytes([0xc1,0,1]))]
+minsp=0x20020000;call('preset_panel_poll',stack=0x2000d23c)
+print('save display',display[-1],'min stack',hex(minsp))
+assert display[-1]=='SAVE' and locked;expire(1000);control()
+assert minsp>=0x2000cef8
+assert len([e for e in events if e[0]=='erase'])==1
+u.mem_write(0x2000b9ce,struct.pack('<H',12));u.mem_write(0x2000b992,struct.pack('<H',22));u.mem_write(0x2000bd0c,struct.pack('<H',33))
+initialize();click(0,1000);click(0,1200);type_turn(31);assert display[-1]=='LP32';click(0,1400);call('preset_panel_poll')
+assert display[-1]=='LOAD';assert struct.unpack('<H',u.mem_read(0x2000b9ce,2))[0]==54;assert struct.unpack('<H',u.mem_read(0x2000b992,2))[0]==111;assert struct.unpack('<H',u.mem_read(0x2000bd0c,2))[0]==33;expire(1000);control()
+# No write while note held. 
+click(1,2000);click(1,2200);click(1,2400);u.mem_write(0x2000bd13,b'\x01');before=len(events);call('preset_panel_poll');assert display[-1]=='NOTE';assert not any(x[0] in ('write','erase') for x in events[before:]);u.mem_write(0x2000bd13,b'\0')
+# Foreign data anywhere in otherwise blank bank must block first save.
+flash[:]=b'\xff'*len(flash);flash[0x30600]=0x42;before=len(events)
+click(1,3000);click(1,3200);click(1,3400);call('preset_panel_poll');assert display[-1]=='S-CK';assert flash[0x30600]==0x42;assert not any(x[0] in ('write','erase') for x in events[before:])
+print('PASS: full candidate menu, persistent 32nd-slot save/recall, no boot write, foreign data and active note gate; emulated flash and DSP callbacks')
+# A sparse custom oscillator at physical slot 2 becomes selector 4 (native lookup).
+# Header fingerprint includes size/CRC and identity, not only the name.
+flash[:]=b'\xff'*len(flash)
+oscbase=0xc06e20c0+0x8ffc
+u.mem_write(oscbase,struct.pack('<2I',128,0x12345678))
+u.mem_write(oscbase+0x8ff8,struct.pack('<I',1))
+u.mem_write(oscbase+8+0x20,b'\x06')
+u.mem_write(0x2000b990,struct.pack('<H',4))
+for j in range(6):u.mem_write(0x2000b99a+2*j,struct.pack('<H',100+j))
+# Save slot P32 after a new successful pair initialization.
+click(1,4000);click(1,4200);click(1,4400);call('preset_panel_poll');assert display[-1]=='SAVE'
+# Different CRC associated with that compact index -> reject before any setting.
+u.mem_write(oscbase+4,struct.pack('<I',0xdeadbeef))
+u.mem_write(0x2000b9ce,struct.pack('<H',999))
+click(0,5000);click(0,5200);click(0,5400);call('preset_panel_poll')
+assert display[-1]=='WAIT' and struct.unpack('<H',u.mem_read(0x2000b9ce,2))[0]==999
+# Restore original identity, ensure custom edits and all tested native values recall.
+u.mem_write(oscbase+4,struct.pack('<I',0x12345678))
+for j in range(6):u.mem_write(0x2000b99a+2*j,struct.pack('<H',1))
+click(0,6000);click(0,6200);click(0,6400);call('preset_panel_poll')
+assert display[-1]=='LOAD';assert [struct.unpack('<H',u.mem_read(0x2000b99a+2*j,2))[0] for j in range(6)]==list(range(100,106))
+print('PASS: custom oscillator six editable params; changed unit identity rejected before applying settings')
+
+# Reject a simulated selector failure, report the exact key. No QSPI changes.
+u.mem_write(0x2000b990,b'\x00\x00');reject_osc=True
+before=bytes(flash);click(0,7000);click(0,7200);click(0,7400);call('preset_panel_poll')
+assert display[-1]=='P-00' and bytes(flash)==before;expire(3000);control()
+reject_osc=False
+click(0,11000);click(0,11200);click(2,11400);assert display[-1]=='EXIT';expire(500);control()
+print('PASS: confirm on release, native display timer and subsequent panel routing, rejection code and cancel')
