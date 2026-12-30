@@ -25,7 +25,7 @@ Dopo un avvio normale, rilascia le note e ferma l’arpeggiatore.
 - **Salva** con doppio clic su FILTER. Scegli SP01–SP32 con TYPE. Premi e rilascia FILTER per sovrascrivere lo slot.
 - **Carica** con doppio clic su OSC. Scegli LP01–LP32 con TYPE. Premi e rilascia OSC per richiamare il timbro. Il tempo corrente resta invariato.
 - **Annulla** con EG prima della conferma.
-- **HOLD** · doppio clic su EG: le note restano suonate (con l’arpeggiatore fa da latch), una nota nuova prende il posto della precedente. Doppio clic su EG di nuovo per uscire (HOFF). La pressione lunga di EG resta il tremolo Korg. Per SAVE e LOAD esci prima da HOLD.
+- **HOLD** · doppio clic su EG, oppure EG tenuto e TYPE indietro di un passo (come su MTXT-1): le note restano suonate (con l’arpeggiatore fa da latch), una nota nuova prende il posto della precedente. Lo stesso gesto per uscire (HOFF). La pressione lunga di EG resta il tremolo Korg. Per SAVE e LOAD esci prima da HOLD.
 
 ## Novità della r7
 

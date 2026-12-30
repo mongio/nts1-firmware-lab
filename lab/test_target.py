@@ -22,7 +22,7 @@ def hook(u,a,size,_):
  if a not in DSP|{0x80207a4,0x80273d0,0x8033e08,0x802e920,0x80328d8,0x8020e28,0x8020e6c,0x8026590,0x80265b4,0x80265f0,0x8026698,0x8020932,0x802cc18,0x8033bfc,0x8033b30,0x802b718,0x802caa0,0x802caac,0x802c748,0x80306dc,0x8030760,0x8030628,0x802a994,0x802aa6e,0x8029fd0,0x802a04c}:return
  r0,r1,r2,r3=[u.reg_read(r) for r in (UC_ARM_REG_R0,UC_ARM_REG_R1,UC_ARM_REG_R2,UC_ARM_REG_R3)]
  if a==0x80207a4:
-  assert (r0,r1,r2,r3) in ((0x2000cef8,0x528,255,0x8032dc9),(0x2000ced8,0x548,255,0x8032dc9));events.append(('create',r0,r1));ret(0x2000d3e8);return
+  assert (r0,r1,r2,r3) in ((0x2000cf08,0x518,255,0x8032dc9),(0x2000cef8,0x528,255,0x8032dc9),(0x2000ced8,0x548,255,0x8032dc9));events.append(('create',r0,r1));ret(0x2000d3e8);return
  if a==0x80273d0:ret(3);return
  if a==0x8033e08:events.append(('stock',bytes(u.mem_read(r0,3))));ret();return
  if a==0x802e920:
@@ -71,7 +71,7 @@ def type_turn(delta):
 def initialize():
  u.mem_write(0x2000d200,b'\0'*4)
  call('preset_panel_create',0x2000ced8,0x548,255,0x8032dc9,stack=0x2001d000)
-u.mem_write(0x2000842a,b'\x01');initialize();assert events[-1]==('create',0x2000ced8,0x548);assert u.mem_read(0x2000ced8,4)==b'\0'*4;u.mem_write(0x2000842a,b'\0');initialize();assert events[-1]==('create',0x2000cef8,0x528);assert not any(e[0] in ('write','erase') for e in events)
+u.mem_write(0x2000842a,b'\x01');initialize();assert events[-1]==('create',0x2000ced8,0x548);assert u.mem_read(0x2000ced8,4)==b'\0'*4;u.mem_write(0x2000842a,b'\0');initialize();assert events[-1] in (('create',0x2000cf08,0x518),('create',0x2000cef8,0x528));assert not any(e[0] in ('write','erase') for e in events)
 # Stock selectors all zero, direct values hold 54 for cutoff, 111 shape, 123 tempo.
 u.mem_write(0x2000b9ce,struct.pack('<H',54));u.mem_write(0x2000b992,struct.pack('<H',111));u.mem_write(0x2000bd0c,struct.pack('<H',123))
 click(1,100);click(1,300);assert display[-1]=='SP01';type_turn(31);assert display[-1]=='SP32'
@@ -93,7 +93,7 @@ def control():
 minsp=0x20020000;call('preset_panel_poll',stack=0x2000d23c)
 print('save display',display[-1],'min stack',hex(minsp))
 assert display[-1]=='SAVE' and locked;expire(1000);control()
-assert minsp>=0x2000cef8
+assert minsp>=0x2000cf08
 assert len([e for e in events if e[0]=='erase'])==1
 u.mem_write(0x2000b9ce,struct.pack('<H',12));u.mem_write(0x2000b992,struct.pack('<H',22));u.mem_write(0x2000bd0c,struct.pack('<H',33))
 initialize();click(0,1000);click(0,1200);type_turn(31);assert display[-1]=='LP32';click(0,1400);call('preset_panel_poll')
@@ -198,6 +198,7 @@ while True:
  back+=unpack(r[12:-1]);c+=1
 assert back==img and c==(len(img)+111)//112
 usb(HDR+bytes([1,0x10,4,0,0xf7]));assert reply()[7]==1
+u.mem_write(0xc07f0000,b'\0'*0x1000)  # Korg initialises SDRAM after our task starts
 # EG double click: HOLD latches, a new note drops the old one, double click again releases
 def at(ms):u.mem_write(0x40000024,struct.pack('<I',ms*1000))
 def note_on(n,v=100):call('preset_note_on',n,v)
@@ -223,6 +224,10 @@ notes.clear();rib(9000);rib(0);assert notes==[('rib',9000),('rib',0)]
 button(2,1,28000);button(2,0,28060);button(2,1,28200);button(2,0,28260);call('preset_panel_poll');assert display[-1]=='HOLD'
 notes.clear();rib(9000);rib(0);rib(12000);rib(0);assert notes==[('rib',9000),('rib',12000)]
 button(2,1,29000);button(2,0,29060);button(2,1,29200);button(2,0,29260);call('preset_panel_poll');assert display[-1]=='HOFF' and notes[-1]==('rib',0)
+# EG held + TYPE back (as on mkII): toggles, the TYPE step does not reach Korg, the EG release is not a click
+before=len(events);button(2,1,30000);type_turn(-1);button(2,0,30500);call('preset_panel_poll');assert display[-1]=='HOLD'
+assert ('stock',bytes([0xc1,0,127])) not in events[before:]
+button(2,1,31000);type_turn(1);assert ('stock',bytes([0xc1,0,1])) in events[-3:];type_turn(-1);button(2,0,31400);call('preset_panel_poll');assert display[-1]=='HOFF'
 # EG inside the LOAD menu cancels the menu and is not counted as a click
 click(0,27000);click(0,27200);button(2,1,27400);button(2,0,27460);assert display[-1]=='EXIT';button(2,1,27600);button(2,0,27660);assert display[-1]=='EXIT'
-print('PASS r7: unit image read via MK1 (exact bytes and CRC), EG double-click HOLD on/off (long press left to the tremolo shift), latched notes released on new note and on exit, touch keyboard held too')
+print('PASS r7: unit image read via MK1 (exact bytes and CRC), EG double-click HOLD on/off (long press left to the tremolo shift), latched notes released on new note and on exit, touch keyboard held too, EG held + TYPE back as on mkII')
